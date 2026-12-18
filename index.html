@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INFINITE PIXEL — RPG Gacha</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- TOP BAR -->
+    <header id="topbar">
+      <div class="player-box">
+        <div id="avatar-btn" class="avatar-frame" title="Inspect Active Hero">
+          <img id="player-avatar" alt="Hero">
+        </div>
+        <div class="player-meta">
+          <div id="player-lv" class="player-lv">LV.1 BEST W1</div>
+          <div class="exp-bar">
+            <div id="exp-fill" class="exp-fill"></div>
+            <div id="exp-text" class="exp-text">0/60 EXP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="res-bar">
+        <span id="fps-pill" class="fps-pill">60 FPS</span>
+        <div class="res-pill gems" title="Summon Gems">
+          <img id="ico-gem" alt="Gems">
+          <span id="top-gems">0</span>
+        </div>
+        <div class="res-pill stones" title="Upgrade Stones">
+          <span>STN</span>
+          <span id="top-stones">0</span>
+        </div>
+        <div class="res-pill shards" title="Star Shards">
+          <span>SHD</span>
+          <span id="top-shards">0</span>
+        </div>
+        <button id="btn-settings" class="px-btn sm" title="Settings & Save">
+          <img id="ico-gear" style="width:16px;height:16px" alt="Settings">
+        </button>
+      </div>
+    </header>
+
+    <!-- CENTER STAGE -->
+    <main id="stage">
+      <div id="game-container"></div>
+
+      <!-- BATTLE HUD -->
+      <div id="battle-hud">
+        <div class="wave-badge">
+          <div id="hud-wave" class="wave-num">WAVE 1</div>
+          <div class="wave-sub">
+            <span id="hud-zone">Twilight Forest</span>
+            <span id="hud-remain">Enemies: 0/0</span>
+          </div>
+        </div>
+
+        <div id="boss-bar">
+          <div class="boss-head">
+            <span id="boss-name">BOSS</span>
+            <span id="boss-el">FIRE</span>
+          </div>
+          <div class="boss-track">
+            <div id="boss-fill" class="boss-fill" style="width:100%"></div>
+            <div id="boss-hp-txt" class="boss-hp-txt">0 / 0</div>
+          </div>
+        </div>
+
+        <div class="hero-hud-card">
+          <div class="hero-hud-name">
+            <span id="hud-hero-name">Hero</span>
+            <span id="hud-hero-lv" style="color:var(--gold-bright)">Lv.1</span>
+          </div>
+          <div class="hud-hp-wrap">
+            <div id="hud-hero-hp-fill" class="hud-hp-fill" style="width:100%"></div>
+            <div id="hud-hero-hp-txt" class="hud-hp-txt">100 / 100</div>
+          </div>
+        </div>
+
+        <div id="wave-banner"></div>
+      </div>
+
+      <!-- SUMMON HUD -->
+      <div id="summon-hud">
+        <div class="summon-top">
+          <div class="px-panel pity-card">
+            <div class="pity-title">SSR / UR PITY: <span id="pity-count">0 / 90</span></div>
+            <div class="pity-bar"><div id="pity-fill" class="pity-fill" style="width:0%"></div></div>
+            <div id="pity-note" style="font-size:16px;color:var(--text-dim)">x10 guarantees SR+ | Hard Pity at 90</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button id="btn-skip-gacha" class="px-btn gold sm" style="display:none">SKIP</button>
+            <button id="btn-gacha-rates" class="px-btn primary sm">RATES</button>
+            <button id="btn-gacha-hist" class="px-btn sm">HISTORY</button>
+          </div>
+        </div>
+
+        <div class="summon-actions">
+          <button id="btn-roll-1" class="px-btn purple roll-btn">
+            <span>ROLL x1</span>
+            <span class="roll-cost"><img id="cost-gem-1" alt=""> 170</span>
+          </button>
+          <button id="btn-roll-10" class="px-btn gold roll-btn">
+            <span>ROLL x10</span>
+            <span class="roll-cost"><img id="cost-gem-10" alt=""> 17,000</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL OVERLAY (Characters / Inventory / Equipment / Collection) -->
+      <section id="panel-overlay">
+        <div id="panel-header" class="panel-header"></div>
+        <div id="panel-body" class="panel-body"></div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION BAR -->
+    <nav id="navbar">
+      <button class="nav-btn active" data-tab="battle"><img id="nav-ico-battle" alt=""><span>BATTLE</span></button>
+      <button class="nav-btn" data-tab="summon"><img id="nav-ico-summon" alt=""><span>SUMMON</span></button>
+      <button class="nav-btn" data-tab="characters"><img id="nav-ico-characters" alt=""><span>CHARACTERS</span></button>
+      <button class="nav-btn" data-tab="inventory"><img id="nav-ico-inventory" alt=""><span>INVENTORY</span></button>
+      <button class="nav-btn" data-tab="equipment"><img id="nav-ico-equipment" alt=""><span>EQUIPMENT</span></button>
+      <button class="nav-btn" data-tab="collection"><img id="nav-ico-collection" alt=""><span>COLLECTION</span></button>
+    </nav>
+  </div>
+
+  <!-- CHARACTER DETAIL MODAL -->
+  <div id="modal-detail" class="modal-backdrop">
+    <div class="px-panel modal-box">
+      <div class="modal-head">
+        <div id="detail-title" class="px-title" style="font-size:13px">HERO DETAIL</div>
+        <button class="px-btn sm danger" onclick="IP.UI.closeModal('modal-detail')">X</button>
+      </div>
+      <div id="detail-body" class="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- GACHA REVEAL MODAL -->
+  <div id="modal-reveal" class="modal-backdrop">
+    <div class="px-panel modal-box" style="width:min(880px,96vw)">
+      <div class="modal-head">
+        <div id="reveal-title" class="px-title" style="font-size:14px">SUMMON RESULT</div>
+      </div>
+      <div id="reveal-body" class="modal-content"></div>
+      <div style="text-align:center;padding-top:10px;border-top:2px solid var(--gold-dark)">
+        <button id="btn-claim-reveal" class="px-btn gold">CLAIM ALL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="modal-settings" class="modal-backdrop">
+    <div class="px-panel modal-box" style="width:min(560px,94vw)">
+      <div class="modal-head">
+        <div class="px-title" style="font-size:13px;color:var(--gold-bright)">SETTINGS & SAVE</div>
+        <button class="px-btn sm danger" onclick="IP.UI.closeModal('modal-settings')">X</button>
+      </div>
+      <div id="settings-body" class="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- GENERIC INFO / ITEM / RATES / HISTORY MODAL -->
+  <div id="modal-info" class="modal-backdrop">
+    <div class="px-panel modal-box" style="width:min(580px,94vw)">
+      <div class="modal-head">
+        <div id="info-title" class="px-title" style="font-size:13px;color:var(--gold-bright)">INFO</div>
+        <button class="px-btn sm danger" onclick="IP.UI.closeModal('modal-info')">X</button>
+      </div>
+      <div id="info-body" class="modal-content"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- ENGINE & MODULES -->
+  <script src="lib/phaser.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/managers.js"></script>
+  <script src="js/gacha.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
