@@ -8,7 +8,7 @@
 </head>
 <body>
   <div id="app">
-    <!-- TOP BAR -->
+    <!-- TOP HUD BAR -->
     <header id="topbar">
       <div class="player-box">
         <div id="avatar-btn" class="avatar-frame" title="Inspect Active Hero">
@@ -43,11 +43,10 @@
       </div>
     </header>
 
-    <!-- CENTER STAGE -->
-    <main id="stage">
+    <!-- 1. COMPACT BATTLE SCREEN AT TOP -->
+    <section id="battle-section" class="px-panel">
       <div id="game-container"></div>
 
-      <!-- BATTLE HUD -->
       <div id="battle-hud">
         <div class="wave-badge">
           <div id="hud-wave" class="wave-num">WAVE 1</div>
@@ -81,50 +80,75 @@
 
         <div id="wave-banner"></div>
       </div>
+    </section>
 
-      <!-- SUMMON HUD -->
-      <div id="summon-hud">
-        <div class="summon-top">
-          <div class="px-panel pity-card">
-            <div class="pity-title">SSR / UR PITY: <span id="pity-count">0 / 90</span></div>
-            <div class="pity-bar"><div id="pity-fill" class="pity-fill" style="width:0%"></div></div>
-            <div id="pity-note" style="font-size:16px;color:var(--text-dim)">x10 guarantees SR+ | Hard Pity at 90</div>
-          </div>
-          <div style="display:flex;gap:8px">
-            <button id="btn-skip-gacha" class="px-btn gold sm" style="display:none">SKIP</button>
+    <!-- 2. MIDDLE SECTION: CHARACTERS & EQUIPMENT / INVENTORY -->
+    <section id="mid-section" class="dual-grid">
+      <!-- Characters Panel -->
+      <div class="px-panel section-card" id="sec-characters">
+        <div id="chars-header" class="panel-header"></div>
+        <div id="chars-body" class="panel-body"></div>
+      </div>
+
+      <!-- Equipment & Inventory Panel -->
+      <div class="px-panel section-card" id="sec-gear">
+        <div id="gear-header" class="panel-header"></div>
+        <div id="gear-body" class="panel-body"></div>
+      </div>
+    </section>
+
+    <!-- 3. BOTTOM SECTION: SUMMON & COLLECTION -->
+    <section id="bot-section" class="dual-grid">
+      <!-- Summon Panel -->
+      <div class="px-panel section-card" id="sec-summon">
+        <div class="panel-header">
+          <div class="panel-heading">SUMMON</div>
+          <div style="display:flex;gap:6px">
             <button id="btn-gacha-rates" class="px-btn primary sm">RATES</button>
             <button id="btn-gacha-hist" class="px-btn sm">HISTORY</button>
           </div>
         </div>
-
-        <div class="summon-actions">
-          <button id="btn-roll-1" class="px-btn purple roll-btn">
-            <span>ROLL x1</span>
-            <span class="roll-cost"><img id="cost-gem-1" alt=""> 170</span>
-          </button>
-          <button id="btn-roll-10" class="px-btn gold roll-btn">
-            <span>ROLL x10</span>
-            <span class="roll-cost"><img id="cost-gem-10" alt=""> 17,000</span>
-          </button>
+        <div class="summon-panel-body">
+          <div class="summon-stage-wrap">
+            <canvas id="summon-preview-canvas" width="240" height="135"></canvas>
+            <div class="pity-overlay">
+              <div class="pity-title">SSR / UR PITY: <span id="pity-count">0 / 90</span></div>
+              <div class="pity-bar"><div id="pity-fill" class="pity-fill" style="width:0%"></div></div>
+              <div id="pity-note" style="font-size:15px;color:var(--text-dim)">x10 guarantees SR+ | Hard Pity at 90</div>
+            </div>
+          </div>
+          <div class="summon-actions">
+            <button id="btn-roll-1" class="px-btn purple roll-btn">
+              <span>ROLL x1</span>
+              <span class="roll-cost"><img id="cost-gem-1" alt=""> 170</span>
+            </button>
+            <button id="btn-roll-10" class="px-btn gold roll-btn">
+              <span>ROLL x10</span>
+              <span class="roll-cost"><img id="cost-gem-10" alt=""> 17,000</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- PANEL OVERLAY (Characters / Inventory / Equipment / Collection) -->
-      <section id="panel-overlay">
-        <div id="panel-header" class="panel-header"></div>
-        <div id="panel-body" class="panel-body"></div>
-      </section>
-    </main>
+      <!-- Collection Panel -->
+      <div class="px-panel section-card" id="sec-collection">
+        <div id="coll-header" class="panel-header"></div>
+        <div id="coll-body" class="panel-body"></div>
+      </div>
+    </section>
+  </div>
 
-    <!-- BOTTOM NAVIGATION BAR -->
-    <nav id="navbar">
-      <button class="nav-btn active" data-tab="battle"><img id="nav-ico-battle" alt=""><span>BATTLE</span></button>
-      <button class="nav-btn" data-tab="summon"><img id="nav-ico-summon" alt=""><span>SUMMON</span></button>
-      <button class="nav-btn" data-tab="characters"><img id="nav-ico-characters" alt=""><span>CHARACTERS</span></button>
-      <button class="nav-btn" data-tab="inventory"><img id="nav-ico-inventory" alt=""><span>INVENTORY</span></button>
-      <button class="nav-btn" data-tab="equipment"><img id="nav-ico-equipment" alt=""><span>EQUIPMENT</span></button>
-      <button class="nav-btn" data-tab="collection"><img id="nav-ico-collection" alt=""><span>COLLECTION</span></button>
-    </nav>
+  <!-- GACHA CHEST ANIMATION MODAL -->
+  <div id="modal-gacha-anim" class="modal-backdrop">
+    <div class="px-panel modal-box gacha-anim-box">
+      <div class="modal-head">
+        <div id="gacha-anim-title" class="px-title" style="font-size:13px;color:var(--gold-bright)">SUMMONING...</div>
+        <button id="btn-skip-gacha" class="px-btn gold sm">SKIP</button>
+      </div>
+      <div class="gacha-anim-stage">
+        <canvas id="gacha-anim-canvas" width="480" height="270"></canvas>
+      </div>
+    </div>
   </div>
 
   <!-- CHARACTER DETAIL MODAL -->
