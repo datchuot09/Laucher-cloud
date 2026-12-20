@@ -63,6 +63,7 @@
     create: function () {
       IP.Battle = this;
       this.paused = false;
+      this.speed = 1;
       this.marching = false;
       this.usingRealBg = false;
       this.zoneIdx = -1;
@@ -1134,7 +1135,7 @@
     },
 
     update: function (time, delta) {
-      var dt = Math.min(0.05, delta / 1000);
+      var dt = Math.min(0.05, delta / 1000) * (this.speed || 1);
 
       // Optional FPS display
       this.fpsClock += dt;
