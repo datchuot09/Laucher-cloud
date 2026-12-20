@@ -1999,10 +1999,64 @@
     Object.keys(Art.canvases).forEach(function (k) { Art.urls[k] = null; });
   };
 
+  Art.registerRealAssets = function (scene) {
+    if (!scene || !scene.textures) return;
+    function getImg(key) {
+      if (!scene.textures.exists(key)) return null;
+      var img = scene.textures.get(key).getSourceImage();
+      return (img && img.width > 0 && img.height > 0) ? img : null;
+    }
+
+    var gbgF = getImg('real_gbg_fantasy');
+    if (gbgF) {
+      Art.canvases.gbg_fantasy = gbgF;
+      Art.urls.gbg_fantasy = 'assets/bg/summon.jpg';
+    }
+    var gbgC = getImg('real_gbg_cosmic');
+    if (gbgC) {
+      Art.canvases.gbg_cosmic = gbgC;
+      Art.urls.gbg_cosmic = 'assets/bg/cosmic.jpg';
+    }
+    var ch0 = getImg('real_chest_0');
+    if (ch0) {
+      Art.canvases.chest_0 = ch0;
+      Art.urls.chest_0 = 'assets/chest/closed.png';
+    }
+    var ch1 = getImg('real_chest_1');
+    if (ch1) {
+      Art.canvases.chest_1 = ch1;
+      Art.canvases.chest_2 = ch1;
+      Art.urls.chest_1 = 'assets/chest/open.png';
+      Art.urls.chest_2 = 'assets/chest/open.png';
+    }
+
+    IP.CHARS.forEach(function (c) {
+      if (getImg('real_hero_' + c.id)) {
+        var url = 'assets/heroes/' + c.id + '.png';
+        Art.urls['hero_' + c.id + '_0'] = url;
+        Art.urls['hero_' + c.id + '_1'] = url;
+        Art.urls['hero_' + c.id + '_2'] = url;
+        Art.urls['hero_' + c.id + '_3'] = url;
+      }
+    });
+
+    Object.keys(IP.MONSTERS).forEach(function (k) {
+      if (getImg('real_mon_' + k)) {
+        Art.urls['mon_' + k + '_0'] = 'assets/monsters/' + k + '.png';
+      }
+    });
+
+    IP.ITEMS.forEach(function (it) {
+      if (getImg('real_item_' + it.type)) {
+        Art.urls['item_' + it.id] = 'assets/items/' + it.type + '.png';
+      }
+    });
+  };
+
   Art.url = function (key) {
     if (!Art.urls[key]) {
       var c = Art.canvases[key];
-      Art.urls[key] = c ? c.toDataURL() : '';
+      Art.urls[key] = (c && typeof c.toDataURL === 'function') ? c.toDataURL() : '';
     }
     return Art.urls[key];
   };

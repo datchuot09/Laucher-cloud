@@ -2,7 +2,11 @@
 (function (IP) {
   var W = IP.CFG.W, H = IP.CFG.H;
   var HERO_X = IP.CFG.battle.heroX;
-  var GROUND_Y = IP.CFG.battle.groundY;
+  var GROUND_Y = 468;
+  var MON_HEIGHTS = {
+    slime: 72, goblin: 98, skeleton: 108, undead: 108, orc: 126,
+    flyer: 108, knight: 132, demon: 136, elite: 152, miniboss: 200, worldboss: 230
+  };
 
   function getTexDim(scene, key, defW, defH) {
     if (scene && scene.textures && scene.textures.exists(key)) {
@@ -12,12 +16,40 @@
     return { width: defW || 240, height: defH || 135 };
   }
 
+  function hasRealTex(scene, key) {
+    if (!scene || !scene.textures || !scene.textures.exists(key)) return false;
+    var img = scene.textures.get(key).getSourceImage();
+    return !!(img && img.width > 0 && img.height > 0);
+  }
+
   /* ---------- BootScene ---------- */
   var BootScene = new Phaser.Class({
     Extends: Phaser.Scene,
     initialize: function BootScene() { Phaser.Scene.call(this, { key: 'BootScene' }); },
+    preload: function () {
+      this.load.image('real_bg_0', 'assets/bg/forest.jpg');
+      this.load.image('real_bg_1', 'assets/bg/graveyard.jpg');
+      this.load.image('real_bg_2', 'assets/bg/volcano.jpg');
+      this.load.image('real_gbg_fantasy', 'assets/bg/summon.jpg');
+      this.load.image('real_gbg_cosmic', 'assets/bg/cosmic.jpg');
+      this.load.image('real_chest_0', 'assets/chest/closed.png');
+      this.load.image('real_chest_1', 'assets/chest/open.png');
+
+      IP.CHARS.forEach(function (c) {
+        this.load.image('real_hero_' + c.id, 'assets/heroes/' + c.id + '.png');
+      }, this);
+
+      Object.keys(IP.MONSTERS).forEach(function (k) {
+        this.load.image('real_mon_' + k, 'assets/monsters/' + k + '.png');
+      }, this);
+
+      Object.keys(IP.ITEM_TYPES).forEach(function (t) {
+        this.load.image('real_item_' + t, 'assets/items/' + t + '.png');
+      }, this);
+    },
     create: function () {
       IP.Art.build(this);
+      IP.Art.registerRealAssets(this);
       this.scene.start('BattleScene');
       IP.Events.emit('assetsReady');
     }
@@ -32,6 +64,7 @@
       IP.Battle = this;
       this.paused = false;
       this.marching = false;
+      this.usingRealBg = false;
       this.zoneIdx = -1;
       this.monsters = [];
       this.projectiles = [];
@@ -40,6 +73,8 @@
       this.heroAnimTimer = 0;
       this.heroIdleFrame = 0;
       this.heroIdleClock = 0;
+      this.heroIsReal = false;
+      this.heroBaseScale = 1;
       this.heroAtkCd = 0;
       this.heroSkillCd = 0;
       this.heroSkillMaxCd = 6;
@@ -55,8 +90,9 @@
       this.dustColor = 0xc8c0a8;
       this.dangerTween = null;
 
-      // Dynamic resolution-safe parallax background layers
-      this.bgSky = this.add.image(W / 2, H / 2, 'bg0_sky').setDepth(0);
+      // Dynamic resolution-safe background layers (real 16-bit BG tileSprite + procedural fallback)
+      var initBgKey = hasRealTex(this, 'real_bg_0') ? 'real_bg_0' : 'bg0_sky';
+      this.bgSky = this.add.tileSprite(0, 0, W, H, initBgKey).setOrigin(0, 0).setDepth(0);
       this.bgMount = this.add.tileSprite(0, 0, 240, 70, 'bg0_mount').setOrigin(0, 0).setDepth(1);
       this.bgMid = this.add.tileSprite(0, 0, 240, 64, 'bg0_mid').setOrigin(0, 0).setDepth(2);
       this.bgNear = this.add.tileSprite(0, 0, 240, 24, 'bg0_near').setOrigin(0, 0).setDepth(3);
@@ -73,8 +109,10 @@
       this.heroRuneGlow = this.add.image(HERO_X, GROUND_Y - 2, 'glow').setScale(1.75, 0.46).setAlpha(0.25).setDepth(9);
       this.heroRuneRing = this.add.image(HERO_X, GROUND_Y - 2, 'fx_ring').setScale(1.85, 0.5).setAlpha(0.3).setDepth(9);
       this.heroAura = this.add.image(HERO_X, GROUND_Y - 62, 'glow').setScale(2.1).setAlpha(0).setDepth(10);
-      this.hero = this.add.image(HERO_X, GROUND_Y, 'hero_' + IP.state.main + '_0')
-        .setOrigin(0.5, 1).setScale(3.3).setDepth(15);
+      var initHeroId = IP.state.main;
+      var initHeroKey = hasRealTex(this, 'real_hero_' + initHeroId) ? ('real_hero_' + initHeroId) : ('hero_' + initHeroId + '_0');
+      this.hero = this.add.image(HERO_X, GROUND_Y, initHeroKey)
+        .setOrigin(0.5, 1).setDepth(15);
 
       this.heroHpBg = this.add.rectangle(HERO_X, GROUND_Y + 16, 86, 9, 0x140a1e).setDepth(30);
       this.heroHpBar = this.add.rectangle(HERO_X - 41, GROUND_Y + 16, 82, 5, 0x3bd66b).setOrigin(0, 0.5).setDepth(31);
@@ -98,6 +136,25 @@
     },
 
     layoutBackground: function (zi) {
+      var realKey = 'real_bg_' + zi;
+      if (hasRealTex(this, realKey)) {
+        this.usingRealBg = true;
+        var rDim = getTexDim(this, realKey, 640, 360);
+        this.bgSky
+          .setTexture(realKey)
+          .setSize(rDim.width, rDim.height)
+          .setPosition(0, 0)
+          .setScale(W / rDim.width, H / rDim.height)
+          .setVisible(true);
+        this.bgSky.tilePositionX = 0;
+        this.bgMount.setVisible(false);
+        this.bgMid.setVisible(false);
+        this.bgNear.setVisible(false);
+        this.bgGround.setVisible(false);
+        return;
+      }
+
+      this.usingRealBg = false;
       var skyKey = 'bg' + zi + '_sky';
       var mountKey = 'bg' + zi + '_mount';
       var midKey = 'bg' + zi + '_mid';
@@ -105,25 +162,31 @@
       var groundKey = 'bg' + zi + '_ground';
 
       var skyDim = getTexDim(this, skyKey, 240, 135);
-      this.bgSky.setTexture(skyKey).setPosition(W / 2, H / 2).setScale(W / skyDim.width, H / skyDim.height);
+      this.bgSky
+        .setTexture(skyKey)
+        .setSize(skyDim.width, skyDim.height)
+        .setPosition(0, 0)
+        .setScale(W / skyDim.width, H / skyDim.height)
+        .setVisible(true);
+      this.bgSky.tilePositionX = 0;
 
       var gDim = getTexDim(this, groundKey, 240, 40);
       var gScaleX = W / gDim.width;
       var groundTopY = Math.min(GROUND_Y - 16, H - gDim.height * gScaleX);
       var gScaleY = Math.max(gScaleX, (H - groundTopY) / gDim.height);
-      this.bgGround.setTexture(groundKey).setSize(gDim.width, gDim.height).setPosition(0, groundTopY).setScale(gScaleX, gScaleY);
+      this.bgGround.setVisible(true).setTexture(groundKey).setSize(gDim.width, gDim.height).setPosition(0, groundTopY).setScale(gScaleX, gScaleY);
 
       var nDim = getTexDim(this, nearKey, 240, 24);
       var nScale = W / nDim.width;
-      this.bgNear.setTexture(nearKey).setSize(nDim.width, nDim.height).setPosition(0, groundTopY + 18 - nDim.height * nScale).setScale(nScale);
+      this.bgNear.setVisible(true).setTexture(nearKey).setSize(nDim.width, nDim.height).setPosition(0, groundTopY + 18 - nDim.height * nScale).setScale(nScale);
 
       var midDim = getTexDim(this, midKey, 240, 64);
       var midScale = W / midDim.width;
-      this.bgMid.setTexture(midKey).setSize(midDim.width, midDim.height).setPosition(0, groundTopY + 24 - midDim.height * midScale).setScale(midScale);
+      this.bgMid.setVisible(true).setTexture(midKey).setSize(midDim.width, midDim.height).setPosition(0, groundTopY + 24 - midDim.height * midScale).setScale(midScale);
 
       var mDim = getTexDim(this, mountKey, 240, 70);
       var mScale = W / mDim.width;
-      this.bgMount.setTexture(mountKey).setSize(mDim.width, mDim.height).setPosition(0, groundTopY + 28 - mDim.height * mScale).setScale(mScale);
+      this.bgMount.setVisible(true).setTexture(mountKey).setSize(mDim.width, mDim.height).setPosition(0, groundTopY + 28 - mDim.height * mScale).setScale(mScale);
 
       this.scrollUnitScale = gDim.width / 240;
     },
@@ -223,10 +286,21 @@
       this.heroSkillMaxCd = Math.max(2.5, def.skill.cd * (1 - this.heroStats.cdr));
       this.heroSkillCd = Math.min(this.heroSkillCd, this.heroSkillMaxCd);
 
-      var texKey = 'hero_' + id + '_0';
-      var heroTex = getTexDim(this, texKey, 30, 40);
-      var hScale = Math.max(2.5, Math.min(4.0, 132 / heroTex.height));
-      this.hero.setTexture(texKey).setScale(hScale);
+      var realKey = 'real_hero_' + id;
+      var texKey, heroTex, hScale;
+      if (hasRealTex(this, realKey)) {
+        this.heroIsReal = true;
+        texKey = realKey;
+        heroTex = getTexDim(this, texKey, 100, 120);
+        hScale = 138 / heroTex.height;
+      } else {
+        this.heroIsReal = false;
+        texKey = 'hero_' + id + '_0';
+        heroTex = getTexDim(this, texKey, 30, 40);
+        hScale = Math.max(2.5, Math.min(4.0, 132 / heroTex.height));
+      }
+      this.heroBaseScale = hScale;
+      this.hero.setTexture(texKey).setScale(hScale).setFlipX(false).setAngle(0);
       this.heroShadow.setSize(Math.max(54, Math.round(this.hero.displayWidth * 0.62)), 15);
 
       var elCol = IP.AnimMgr.parseColor(IP.ELEMENTS[def.el].color, 0xffffff);
@@ -297,7 +371,7 @@
       this.stopDangerPulse();
       this.marching = false;
       this.heroAnimState = 'idle';
-      this.hero.setAlpha(1).setAngle(0).setPosition(HERO_X, GROUND_Y);
+      this.hero.setAlpha(1).setAngle(0).setPosition(HERO_X, GROUND_Y).setScale(this.heroBaseScale || 1);
       this.heroShadow.setPosition(HERO_X, GROUND_Y - 2);
       this.heroRuneGlow.setPosition(HERO_X, GROUND_Y - 2);
       this.heroRuneRing.setPosition(HERO_X, GROUND_Y - 2);
@@ -351,30 +425,38 @@
     spawnMonster: function (type) {
       var data = IP.MonsterMgr.createData(type, IP.WaveMgr.wave);
       var isFly = data.ai === 'flyer';
-      var texKey = 'mon_' + type + '_0';
-      var monTex = getTexDim(this, texKey, 28, 28);
+      var realKey = 'real_mon_' + type;
+      var isReal = hasRealTex(this, realKey);
+      var texKey = isReal ? realKey : ('mon_' + type + '_0');
+      var monTex = getTexDim(this, texKey, isReal ? 120 : 28, isReal ? 120 : 28);
 
       // Normalize monster display height against actual texture height
-      var targetH;
-      if (data.boss) {
-        targetH = type === 'worldboss' ? 270 : 242;
-      } else if (data.elite) {
-        targetH = 148;
-      } else if (type === 'slime') {
-        targetH = 68;
-      } else if (type === 'goblin' || type === 'flyer') {
-        targetH = 92;
-      } else if (type === 'skeleton' || type === 'undead') {
-        targetH = 106;
+      var targetH, mScale;
+      if (isReal) {
+        targetH = MON_HEIGHTS[type] || (data.boss ? 210 : (data.elite ? 152 : 110));
+        mScale = targetH / monTex.height;
       } else {
-        targetH = Math.round(data.scale * 34);
+        if (data.boss) {
+          targetH = type === 'worldboss' ? 270 : 242;
+        } else if (data.elite) {
+          targetH = 148;
+        } else if (type === 'slime') {
+          targetH = 68;
+        } else if (type === 'goblin' || type === 'flyer') {
+          targetH = 92;
+        } else if (type === 'skeleton' || type === 'undead') {
+          targetH = 106;
+        } else {
+          targetH = Math.round(data.scale * 34);
+        }
+        mScale = Math.max(1.8, Math.min(data.boss ? 6.0 : 4.2, targetH / monTex.height));
       }
-      var mScale = Math.max(1.8, Math.min(data.boss ? 6.0 : 4.2, targetH / monTex.height));
 
       var startX = data.boss ? W - 90 : (W + 60 + Math.random() * 40);
       var baseY = isFly ? GROUND_Y - 95 : GROUND_Y + (Math.random() * 10 - 5);
+      // Real monster PNGs already face LEFT toward the hero; procedural sprites face right and need flipX
       var sprite = this.add.image(startX, baseY, texKey)
-        .setOrigin(0.5, 1).setScale(mScale).setFlipX(true).setDepth(data.boss ? 18 : 14);
+        .setOrigin(0.5, 1).setScale(mScale).setFlipX(!isReal).setDepth(data.boss ? 18 : 14);
       var shW = Math.max(46, Math.round(sprite.displayWidth * 0.62));
       var shadow = this.add.ellipse(startX, GROUND_Y - 2, shW, data.boss ? 26 : 15, 0x000000, 0.42).setDepth(8);
 
@@ -392,7 +474,8 @@
 
       var ent = Object.assign(data, {
         sprite: sprite, shadow: shadow, hpBg: hpBg, hpBar: hpBar, bw: bw, tag: tag,
-        baseY: baseY, animClock: 0, frame: 0, atkAnim: 0, atkCount: 0, hoverPh: Math.random() * 6,
+        baseY: baseY, baseScale: mScale, isReal: isReal,
+        animClock: 0, frame: 0, atkAnim: 0, atkCount: 0, hoverPh: Math.random() * 6,
         _flashing: false, charging: false, entering: false,
         statusFx: { stunSparks: null, curseAura: null, chargeAura: null, fxClock: 0 }
       });
@@ -446,10 +529,25 @@
       var role = IP.ROLES[def.role];
       this.heroAnimState = 'attack';
       this.heroAnimTimer = 0.24;
-      this.hero.setTexture('hero_' + def.id + '_2');
+      if (!this.heroIsReal) {
+        this.hero.setTexture('hero_' + def.id + '_2');
+      }
       IP.Audio.sfx('atk');
 
+      var bs = this.heroBaseScale || 1;
       if (role.range === 'ranged') {
+        if (this.heroIsReal) {
+          this.tweens.add({
+            targets: this.hero,
+            x: HERO_X + 10,
+            angle: 6,
+            scaleX: bs * 1.09,
+            scaleY: bs * 0.95,
+            duration: 95,
+            yoyo: true,
+            ease: 'Quad.easeOut'
+          });
+        }
         var tex = def.look.weapon === 'bow' ? 'fx_arrow' : (def.el === 'Fire' ? 'fx_fire' : 'fx_orb');
         var tint = tex === 'fx_orb' ? IP.AnimMgr.parseColor(IP.ELEMENTS[def.el].color, 0xffffff) : 0xffffff;
         this.spawnProjectile({
@@ -457,11 +555,24 @@
           speed: 640, tex: tex, tint: tint, scale: tex === 'fx_arrow' ? 2.8 : 2.6, mult: 1.0, isSkill: false
         });
       } else {
-        // Melee lunge with grounded dust puff
+        // Melee lunge with forward lean, scaleX stretch, and grounded dust puff
         IP.AnimMgr.dustPuff(this, this.hero.x - 6, GROUND_Y - 2, 5, -1, this.dustColor);
-        this.tweens.add({
-          targets: this.hero, x: HERO_X + 26, duration: 90, yoyo: true, ease: 'Quad.easeOut'
-        });
+        if (this.heroIsReal) {
+          this.tweens.add({
+            targets: this.hero,
+            x: HERO_X + 30,
+            angle: 8,
+            scaleX: bs * 1.12,
+            scaleY: bs * 0.94,
+            duration: 95,
+            yoyo: true,
+            ease: 'Quad.easeOut'
+          });
+        } else {
+          this.tweens.add({
+            targets: this.hero, x: HERO_X + 26, duration: 90, yoyo: true, ease: 'Quad.easeOut'
+          });
+        }
         this.applyHeroDamage(target, 1.0, false);
         IP.AnimMgr.slash(this, target.sprite.x - 18, target.sprite.y - target.sprite.displayHeight * 0.5, IP.ELEMENTS[def.el].color, 2.5);
       }
@@ -558,10 +669,27 @@
       this.heroSkillCd = this.heroSkillMaxCd;
       this.heroAnimState = 'skill';
       this.heroAnimTimer = 0.48;
-      this.hero.setTexture('hero_' + def.id + '_3');
+      if (!this.heroIsReal) {
+        this.hero.setTexture('hero_' + def.id + '_3');
+      }
       IP.Audio.sfx('skill');
 
       var elCol = IP.ELEMENTS[def.el].color;
+
+      // Dramatic hop + radiant elemental aura + tilt for real hero sprite
+      if (this.heroIsReal) {
+        var bs = this.heroBaseScale || 1;
+        this.tweens.add({
+          targets: this.hero,
+          y: GROUND_Y - 26,
+          angle: -6,
+          scaleX: bs * 0.93,
+          scaleY: bs * 1.1,
+          duration: 185,
+          yoyo: true,
+          ease: 'Quad.easeOut'
+        });
+      }
 
       // Dramatic skill cast vignette flash + radial burst + dual ring wave + banner
       this.skillVignette.setAlpha(0.35);
@@ -575,6 +703,7 @@
       IP.AnimMgr.ringWave(this, this.hero.x, this.hero.y - 58, elCol, 4.4);
       IP.AnimMgr.ringWave(this, this.hero.x, this.hero.y - 58, '#ffd23c', 2.8);
       IP.AnimMgr.groundShockwave(this, this.hero.x, GROUND_Y - 2, elCol, 4.4);
+      IP.AnimMgr.groundShockwave(this, this.hero.x, GROUND_Y - 2, '#ffd23c', 3.0);
       IP.AnimMgr.pixelBurst(this, this.hero.x, this.hero.y - 58, elCol, 14);
       IP.AnimMgr.skillBanner(this, Math.max(170, this.hero.x + 56), this.hero.y - this.hero.displayHeight - 24, sk.name, elCol);
       IP.AnimMgr.shake(this, 200, 0.009);
@@ -723,16 +852,32 @@
       IP.Audio.sfx('wave');
       this.heroAnimState = 'victory';
       this.heroAnimTimer = 1.6;
-      this.hero.setTexture('hero_' + this.heroDef.id + '_3');
+      if (!this.heroIsReal) {
+        this.hero.setTexture('hero_' + this.heroDef.id + '_3');
+      }
 
       // Heal hero between waves
       var heal = Math.round(this.heroMaxHp * IP.CFG.battle.healOnClear);
       this.heroHp = Math.min(this.heroMaxHp, this.heroHp + heal);
       this.updateHeroBars();
 
-      // Victory hop (hops cleanly upward from GROUND_Y)
+      // Joyful victory bounces (hops cleanly upward from GROUND_Y)
       IP.AnimMgr.dustPuff(this, this.hero.x, GROUND_Y - 2, 6, 0, this.dustColor);
-      this.tweens.add({ targets: this.hero, y: GROUND_Y - 24, duration: 200, yoyo: true, repeat: 2, ease: 'Quad.easeOut' });
+      var bs = this.heroBaseScale || 1;
+      if (this.heroIsReal) {
+        this.tweens.add({
+          targets: this.hero,
+          y: GROUND_Y - 26,
+          scaleY: bs * 1.08,
+          scaleX: bs * 0.95,
+          duration: 195,
+          yoyo: true,
+          repeat: 2,
+          ease: 'Quad.easeOut'
+        });
+      } else {
+        this.tweens.add({ targets: this.hero, y: GROUND_Y - 24, duration: 200, yoyo: true, repeat: 2, ease: 'Quad.easeOut' });
+      }
 
       var summary = Object.assign({ wave: IP.WaveMgr.wave, isBoss: IP.WaveMgr.isBossWave }, IP.LootMgr.waveSummary);
       IP.Events.emit('waveCompleted', summary);
@@ -786,7 +931,21 @@
           }
           mon.charging = false;
           if (mon.dead || self.heroAnimState === 'dead' || IP.WaveMgr.state !== 'fighting') return;
-          mon.sprite.setTexture('mon_' + mon.type + '_2');
+          if (!mon.isReal) {
+            mon.sprite.setTexture('mon_' + mon.type + '_2');
+          } else {
+            var mbs = mon.baseScale || 1;
+            self.tweens.add({
+              targets: mon.sprite,
+              x: mon.sprite.x - 16,
+              angle: -10,
+              scaleX: mbs * 1.12,
+              scaleY: mbs * 0.92,
+              duration: 120,
+              yoyo: true,
+              ease: 'Quad.easeOut'
+            });
+          }
           IP.Audio.sfx('boss');
           IP.AnimMgr.ringWave(self, cx, cy, '#ff3b4e', 4.6);
           IP.AnimMgr.groundShockwave(self, mon.sprite.x, GROUND_Y - 2, '#ff3b4e', 5.2);
@@ -801,10 +960,24 @@
       }
 
       mon.atkAnim = 0.28;
-      mon.sprite.setTexture('mon_' + mon.type + '_2');
+      if (!mon.isReal) {
+        mon.sprite.setTexture('mon_' + mon.type + '_2');
+      }
       IP.Audio.sfx('mAtk');
 
+      var bsMon = mon.baseScale || 1;
       if (mon.ai === 'ranged' || mon.ai === 'flyer') {
+        if (mon.isReal) {
+          this.tweens.add({
+            targets: mon.sprite,
+            angle: -10,
+            scaleX: bsMon * 1.1,
+            scaleY: bsMon * 0.95,
+            duration: 100,
+            yoyo: true,
+            ease: 'Quad.easeOut'
+          });
+        }
         this.spawnProjectile({
           fromHero: false, x: mon.sprite.x - 28, y: mon.sprite.y - mon.sprite.displayHeight * 0.55,
           target: null, speed: 360,
@@ -817,7 +990,20 @@
           IP.AnimMgr.dustPuff(this, mon.sprite.x - 24, GROUND_Y - 2, 8, -1, this.dustColor);
           IP.AnimMgr.groundShockwave(this, mon.sprite.x - 24, GROUND_Y - 2, '#ff6a2b', 4.0);
         }
-        this.tweens.add({ targets: mon.sprite, x: mon.sprite.x - 18, duration: 90, yoyo: true });
+        if (mon.isReal) {
+          this.tweens.add({
+            targets: mon.sprite,
+            x: mon.sprite.x - 22,
+            angle: -10,
+            scaleX: bsMon * 1.12,
+            scaleY: bsMon * 0.93,
+            duration: 95,
+            yoyo: true,
+            ease: 'Quad.easeOut'
+          });
+        } else {
+          this.tweens.add({ targets: mon.sprite, x: mon.sprite.x - 18, duration: 90, yoyo: true });
+        }
         this.damageHero(mon, 1.0);
       }
     },
@@ -828,6 +1014,16 @@
       var dmg = Math.max(1, Math.round(res.dmg * (mult || 1)));
       this.heroHp = Math.max(0, this.heroHp - dmg);
       IP.AnimMgr.hitFlash(this, this.hero);
+      if (this.heroIsReal && this.heroHp > 0 && this.heroAnimState !== 'skill') {
+        this.tweens.add({
+          targets: this.hero,
+          x: HERO_X - 10,
+          angle: -6,
+          duration: 75,
+          yoyo: true,
+          ease: 'Quad.easeOut'
+        });
+      }
       IP.AnimMgr.damageText(this, this.hero.x, this.hero.y - 100, '-' + dmg, '#ff5a6e', mult > 1);
       if (mult > 1) IP.AnimMgr.shake(this, 160, 0.009);
       if (res.thorns > 0 && mon && !mon.dead) {
@@ -951,12 +1147,18 @@
 
       if (this.paused) return;
 
-      // Parallax scrolling (resolution-independent speed)
-      var scrollSpd = (this.marching ? 1.0 : 0.08) * this.scrollUnitScale;
-      this.bgMount.tilePositionX += 6 * dt * scrollSpd;
-      this.bgMid.tilePositionX += 16 * dt * scrollSpd;
-      this.bgNear.tilePositionX += 34 * dt * scrollSpd;
-      this.bgGround.tilePositionX += 64 * dt * scrollSpd;
+      // Background scrolling (real 16-bit BG drift on march vs procedural parallax)
+      if (this.usingRealBg) {
+        if (this.marching) {
+          this.bgSky.tilePositionX += 42 * dt;
+        }
+      } else {
+        var scrollSpd = (this.marching ? 1.0 : 0.08) * this.scrollUnitScale;
+        this.bgMount.tilePositionX += 6 * dt * scrollSpd;
+        this.bgMid.tilePositionX += 16 * dt * scrollSpd;
+        this.bgNear.tilePositionX += 34 * dt * scrollSpd;
+        this.bgGround.tilePositionX += 64 * dt * scrollSpd;
+      }
 
       // Zone-specific ambient particles
       var marchBoost = this.marching ? 2.6 : 1;
@@ -1032,11 +1234,24 @@
           if (this.heroAnimTimer <= 0) this.heroAnimState = 'idle';
         }
         if (this.heroAnimState === 'idle') {
-          this.heroIdleClock += dt * (this.marching ? 2.6 : 1);
-          if (this.heroIdleClock >= 0.34) {
-            this.heroIdleClock = 0;
-            this.heroIdleFrame = 1 - this.heroIdleFrame;
-            this.hero.setTexture('hero_' + this.heroDef.id + '_' + this.heroIdleFrame);
+          if (this.heroIsReal) {
+            var bs = this.heroBaseScale || 1;
+            var breath = Math.sin(time / 320);
+            this.hero.setScale(bs * (1 - breath * 0.014), bs * (1 + breath * 0.03));
+            if (this.marching) {
+              this.hero.y = GROUND_Y - Math.abs(Math.sin(time / 120)) * 7;
+              this.hero.angle = Math.sin(time / 120) * 2.5;
+            } else {
+              this.hero.y = GROUND_Y;
+              this.hero.angle = 0;
+            }
+          } else {
+            this.heroIdleClock += dt * (this.marching ? 2.6 : 1);
+            if (this.heroIdleClock >= 0.34) {
+              this.heroIdleClock = 0;
+              this.heroIdleFrame = 1 - this.heroIdleFrame;
+              this.hero.setTexture('hero_' + this.heroDef.id + '_' + this.heroIdleFrame);
+            }
           }
         }
 
@@ -1088,9 +1303,11 @@
 
         var slowMult = m.status.slow > 0 ? 0.55 : 1;
         var stopX = HERO_X + m.stop;
+        var walking = false;
         if (!m.charging) {
           if (m.sprite.x > stopX) {
             m.sprite.x -= m.spd * slowMult * dt;
+            walking = true;
           } else {
             m.atkTimer -= dt * slowMult;
             if (m.atkTimer <= 0) {
@@ -1100,8 +1317,15 @@
           }
         }
 
-        // Hover / walk frames
-        var yy = m.ai === 'flyer' ? m.baseY + Math.sin(time / 240 + m.hoverPh) * 12 : m.baseY;
+        // Hover / walk hop / slime squash-and-stretch
+        var yy;
+        if (m.ai === 'flyer') {
+          yy = m.baseY + Math.sin(time / 220 + m.hoverPh) * 14;
+        } else if (m.isReal && walking) {
+          yy = m.baseY - Math.abs(Math.sin(time / 135 + m.hoverPh)) * (m.boss ? 4 : 6);
+        } else {
+          yy = m.baseY;
+        }
         m.sprite.y = yy;
         m.shadow.x = m.sprite.x;
         m.hpBg.setPosition(m.sprite.x, yy - m.sprite.displayHeight - 10);
@@ -1110,6 +1334,19 @@
 
         if (m.atkAnim > 0) {
           m.atkAnim -= dt;
+        } else if (m.isReal) {
+          var mbs = m.baseScale || 1;
+          m.sprite.angle = 0;
+          if (m.type === 'slime') {
+            var sq = Math.sin(time / (walking ? 135 : 240) + m.hoverPh);
+            m.sprite.setScale(mbs * (1 - sq * (walking ? 0.12 : 0.08)), mbs * (1 + sq * (walking ? 0.14 : 0.09)));
+          } else if (m.ai === 'flyer') {
+            var fl = Math.sin(time / 180 + m.hoverPh);
+            m.sprite.setScale(mbs * (1 + fl * 0.04), mbs * (1 - fl * 0.04));
+          } else {
+            var br = Math.sin(time / (walking ? 200 : 340) + m.hoverPh);
+            m.sprite.setScale(mbs * (1 - br * 0.015), mbs * (1 + br * 0.03));
+          }
         } else {
           m.animClock += dt;
           if (m.animClock >= 0.3) {
@@ -1174,7 +1411,8 @@
 
       // Chest pedestal & glow
       this.aura = this.add.image(W / 2, H / 2 + 12, 'glow').setScale(5.2).setTint(0x7a4aff).setAlpha(0.55).setDepth(5);
-      this.chest = this.add.image(W / 2, H / 2 + 26, 'chest_0').setScale(4.6).setDepth(10);
+      this.chest = this.add.image(W / 2, H / 2 + 26, 'chest_0').setDepth(10);
+      this.setChestFrame(0);
 
       this.urBanner = this.add.text(W / 2, 118, 'ULTRA RARE', {
         fontFamily: '"Press Start 2P", monospace', fontSize: '32px', color: '#ffd23c',
@@ -1187,8 +1425,18 @@
     },
 
     setBg: function (key) {
-      var dim = getTexDim(this, key, 240, 135);
-      this.bg.setTexture(key).setScale(W / dim.width, H / dim.height).clearTint();
+      var realKey = 'real_' + key;
+      var useKey = hasRealTex(this, realKey) ? realKey : key;
+      var dim = getTexDim(this, useKey, 240, 135);
+      this.bg.setTexture(useKey).setScale(W / dim.width, H / dim.height).clearTint();
+    },
+
+    setChestFrame: function (state) {
+      var realKey = state === 0 ? 'real_chest_0' : 'real_chest_1';
+      var useKey = hasRealTex(this, realKey) ? realKey : ('chest_' + state);
+      var dim = getTexDim(this, useKey, 56, 50);
+      var scale = 220 / dim.height;
+      this.chest.setTexture(useKey).setScale(scale);
     },
 
     resetChest: function () {
@@ -1201,7 +1449,8 @@
       this.setBg('gbg_fantasy');
       this.darkOverlay.setAlpha(0);
       this.flashOverlay.setAlpha(0);
-      this.chest.setTexture('chest_0').setPosition(W / 2, H / 2 + 26).setScale(4.6).setAngle(0).clearTint();
+      this.setChestFrame(0);
+      this.chest.setPosition(W / 2, H / 2 + 26).setAngle(0).clearTint();
       this.aura.setTint(0x7a4aff).setScale(5.2).setAlpha(0.55);
       this.urBanner.setAlpha(0);
       this.urName.setAlpha(0);
@@ -1239,11 +1488,11 @@
         this.aura.setTint(0xffffff).setAlpha(0.7);
         this.tweens.add({ targets: this.chest, x: W / 2 + 5, duration: 60, yoyo: true, repeat: 4 });
         after(420, function () {
-          self.chest.setTexture('chest_1');
+          self.setChestFrame(1);
           burst('#e6ecf5', 14, 150);
           IP.Audio.gachaSfx('N');
         });
-        after(760, function () { self.chest.setTexture('chest_2'); });
+        after(760, function () { self.setChestFrame(2); });
         after(1150, function () { self.animating = false; onComplete(); });
       } else if (rar === 'R') {
         // Blue glow + rising blue energy particles
@@ -1256,13 +1505,13 @@
           this.tweens.add({ targets: ep, y: H / 2 - 140, alpha: 0, duration: 800, delay: r * 25 });
         }
         after(560, function () {
-          self.chest.setTexture('chest_1');
+          self.setChestFrame(1);
           self.flashOverlay.setFillStyle(0x4c9dff, 0.35);
           self.tweens.add({ targets: self.flashOverlay, alpha: 0, duration: 380 });
           burst('#4c9dff', 24, 210);
           IP.Audio.gachaSfx('R');
         });
-        after(900, function () { self.chest.setTexture('chest_2'); });
+        after(900, function () { self.setChestFrame(2); });
         after(1350, function () { self.animating = false; onComplete(); });
       } else if (rar === 'SR') {
         // Purple glow + orbiting magic rings + light screen flash
@@ -1272,13 +1521,13 @@
         this.tempObjs.push(ring);
         this.tweens.add({ targets: ring, scale: 7.5, alpha: 0, duration: 850, ease: 'Cubic.easeOut' });
         after(650, function () {
-          self.chest.setTexture('chest_1');
+          self.setChestFrame(1);
           self.flashOverlay.setFillStyle(0xd8a8ff, 0.55);
           self.tweens.add({ targets: self.flashOverlay, alpha: 0, duration: 420 });
           burst('#b46cff', 34, 260);
           IP.Audio.gachaSfx('SR');
         });
-        after(1000, function () { self.chest.setTexture('chest_2'); });
+        after(1000, function () { self.setChestFrame(2); });
         after(1550, function () { self.animating = false; onComplete(); });
       } else if (rar === 'SSR') {
         // Background turns golden + strong shake + light explosion + camera shake
@@ -1288,14 +1537,14 @@
         this.tweens.add({ targets: this.chest, x: W / 2 + 13, angle: 5, duration: 42, yoyo: true, repeat: 12 });
         IP.AnimMgr.shake(this, 650, 0.01);
         after(760, function () {
-          self.chest.setTexture('chest_1');
+          self.setChestFrame(1);
           self.flashOverlay.setFillStyle(0xfff0a0, 0.85);
           self.tweens.add({ targets: self.flashOverlay, alpha: 0, duration: 550 });
           burst('#ffc93c', 48, 340);
           burst('#ffffff', 22, 260);
           IP.Audio.gachaSfx('SSR');
         });
-        after(1120, function () { self.chest.setTexture('chest_2'); });
+        after(1120, function () { self.setChestFrame(2); });
         after(1850, function () { self.animating = false; onComplete(); });
       } else {
         // UR: cosmic background, brief blackout, red + rainbow glow, massive beams, ULTRA RARE + name
@@ -1325,7 +1574,7 @@
           IP.Audio.gachaSfx('UR');
         });
         after(1050, function () {
-          self.chest.setTexture('chest_1');
+          self.setChestFrame(1);
           self.flashOverlay.setFillStyle(0xffffff, 0.95);
           self.tweens.add({ targets: self.flashOverlay, alpha: 0, duration: 650 });
           burst('#ff3b4e', 35, 380);
@@ -1338,7 +1587,7 @@
           self.urName.setAlpha(1);
           self.tweens.add({ targets: self.urBanner, scale: 1.05, duration: 420, ease: 'Back.easeOut' });
         });
-        after(1450, function () { self.chest.setTexture('chest_2'); });
+        after(1450, function () { self.setChestFrame(2); });
         after(2550, function () { self.animating = false; onComplete(); });
       }
     },

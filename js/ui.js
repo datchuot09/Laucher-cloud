@@ -281,8 +281,11 @@
         var sl = sp[0], lb = sp[1], inst = eqMap[sl];
         var d = inst ? IP.ITEM[inst.d] : null;
         var rarStyle = (d && self.eqSlot !== sl) ? ' style="border-color:' + rarColor(d.rar) + '"' : '';
+        var icoHtml = d
+          ? '<div class="slot-ico-wrap rar-' + d.rar + '"><img src="' + IP.Art.url('item_' + d.id) + '" alt=""><span class="slot-rar-pip" style="color:' + rarColor(d.rar) + '">' + d.rar + '</span></div>'
+          : '<div class="slot-empty-ico"></div>';
         return '<div class="slot-box' + (self.eqSlot === sl ? ' selected' : '') + '" data-slot="' + sl + '"' + rarStyle + '>' +
-          (d ? '<img src="' + IP.Art.url('item_' + d.id) + '">' : '<div class="slot-empty-ico"></div>') +
+          icoHtml +
           '<div class="slot-info"><div class="slot-label">' + lb + '</div>' +
           '<div class="slot-item" style="color:' + (d ? rarColor(d.rar) : 'var(--text-dim)') + '">' + (d ? esc(d.name) : 'Empty') + '</div></div></div>';
       }).join('');
@@ -442,15 +445,17 @@
       var ctx = canvas.getContext('2d');
       var W = canvas.width || 320;
       var H = canvas.height || 180;
+      var cx = Math.round(W * 0.5);       // 160 on 320x180
+      var cy = Math.round(H * (104 / 180)); // 104 on 320x180 (stone pedestal center)
       var motes = [];
-      for (var i = 0; i < 24; i++) {
+      for (var i = 0; i < 22; i++) {
         motes.push({
-          x: 16 + Math.random() * (W - 32),
+          x: 18 + Math.random() * (W - 36),
           y: Math.random() * H,
-          vy: 10 + Math.random() * 18,
+          vy: 9 + Math.random() * 16,
           ph: Math.random() * Math.PI * 2,
-          col: i % 3 === 0 ? '#ffd452' : (i % 3 === 1 ? '#c894ff' : '#fff5c8'),
-          sz: i % 4 === 0 ? 3 : 2
+          col: i % 3 === 0 ? '#ffd452' : (i % 3 === 1 ? '#d4a6ff' : '#fff6d0'),
+          sz: i % 4 === 0 ? 2 : 1
         });
       }
 
@@ -471,73 +476,59 @@
         ctx.imageSmoothingEnabled = false;
         var bg = IP.Art.canvases.gbg_fantasy;
         var chest = IP.Art.canvases.chest_0;
-        var glow = IP.Art.canvases.glow;
-        var spark = IP.Art.canvases.fx_spark;
 
         ctx.clearRect(0, 0, W, H);
+        // Draw gothic cathedral summon background crisp edge-to-edge
         if (bg) ctx.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, W, H);
 
-        // Warm flickering torchlight pools on left & right altar pillars
-        var flicker = 0.22 + Math.sin(t * 7.3) * 0.04 + Math.cos(t * 13.1) * 0.025;
-        var lg = ctx.createRadialGradient(34, H * 0.44, 4, 34, H * 0.44, 72);
-        lg.addColorStop(0, 'rgba(255, 168, 56, ' + flicker.toFixed(3) + ')');
-        lg.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        // Subtle warm flickering torchlight shimmer on left & right wall torches
+        var flicker = 0.16 + Math.sin(t * 7.2) * 0.035 + Math.cos(t * 13.4) * 0.02;
+        var lg = ctx.createRadialGradient(42, H * 0.42, 3, 42, H * 0.42, 68);
+        lg.addColorStop(0, 'rgba(255, 176, 68, ' + flicker.toFixed(3) + ')');
+        lg.addColorStop(1, 'rgba(255, 120, 24, 0)');
         ctx.fillStyle = lg;
         ctx.fillRect(0, 0, 120, H);
 
-        var rg = ctx.createRadialGradient(W - 34, H * 0.44, 4, W - 34, H * 0.44, 72);
-        rg.addColorStop(0, 'rgba(255, 168, 56, ' + (flicker * 0.95).toFixed(3) + ')');
-        rg.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        var rg = ctx.createRadialGradient(W - 42, H * 0.42, 3, W - 42, H * 0.42, 68);
+        rg.addColorStop(0, 'rgba(255, 176, 68, ' + (flicker * 0.96).toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(255, 120, 24, 0)');
         ctx.fillStyle = rg;
         ctx.fillRect(W - 120, 0, 120, H);
 
-        // Rotating arcane pixel magic circle & rune dots beneath chest
-        var cx = Math.round(W * 0.5);
-        var cy = Math.round(H * 0.77);
-        var rxOuter = Math.round(W * 0.23);
-        var ryOuter = Math.round(H * 0.095);
-        ctx.save();
-        ctx.globalAlpha = 0.52 + Math.sin(t * 2.4) * 0.14;
-        for (var r = 0; r < 24; r++) {
-          var ang = (r / 24) * Math.PI * 2 + t * 0.55;
-          var px = Math.round(cx + Math.cos(ang) * rxOuter);
-          var py = Math.round(cy + Math.sin(ang) * ryOuter);
-          ctx.fillStyle = r % 2 === 0 ? '#ffd452' : '#b872ff';
-          ctx.fillRect(px, py, 2, 2);
-        }
-        for (var k = 0; k < 12; k++) {
-          var ang2 = (k / 12) * Math.PI * 2 - t * 0.85;
-          var px2 = Math.round(cx + Math.cos(ang2) * (rxOuter * 0.62));
-          var py2 = Math.round(cy + Math.sin(ang2) * (ryOuter * 0.62));
-          ctx.fillStyle = '#fff0a8';
-          ctx.fillRect(px2, py2, 2, 2);
-        }
-        ctx.restore();
+        // Gentle pulsing golden glow behind chest resting on the stone pedestal
+        var glowPulse = 0.34 + Math.sin(t * 2.5) * 0.08;
+        var glowRad = 54 + Math.sin(t * 2.5) * 6;
+        var cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, glowRad);
+        cg.addColorStop(0, 'rgba(255, 224, 118, ' + glowPulse.toFixed(3) + ')');
+        cg.addColorStop(0.55, 'rgba(255, 184, 56, ' + (glowPulse * 0.42).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(255, 160, 40, 0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(cx - 70, cy - 70, 140, 140);
 
-        // Pulsing golden-violet aura behind chest
-        if (glow) {
-          var gs = Math.round(W * 0.36 + Math.sin(t * 2.6) * 10);
-          ctx.save();
-          ctx.globalAlpha = 0.46 + Math.sin(t * 2.6) * 0.08;
-          ctx.drawImage(glow, Math.round(cx - gs / 2), Math.round(H * 0.6 - gs / 2), gs, gs);
-          ctx.restore();
-        }
-
-        // Dynamically scale chest from its native dimensions for crisp pixel rendering
+        // Place chest_0 resting right on the stone pedestal (cx=160, cy=104, ~82x74)
         if (chest) {
-          var targetH = Math.round(H * 0.44);
-          var aspect = chest.width / Math.max(1, chest.height);
-          var drawH = targetH;
-          var drawW = Math.round(drawH * aspect);
-          var bob = Math.round(Math.sin(t * 2.3) * 2);
+          var maxW = 82, maxH = 74;
+          var scale = Math.min(maxW / Math.max(1, chest.width), maxH / Math.max(1, chest.height));
+          var drawW = Math.round(chest.width * scale);
+          var drawH = Math.round(chest.height * scale);
+          var bob = Math.round(Math.sin(t * 2.2) * 1.5);
           var chX = Math.round(cx - drawW / 2);
-          var chY = Math.round(H * 0.44 + bob);
+          var chY = Math.round(cy - drawH / 2 + bob);
+
+          // Soft contact shadow directly under chest on pedestal
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 4, 14, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + Math.round(drawH * 0.42), Math.round(drawW * 0.42), 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
           ctx.drawImage(chest, 0, 0, chest.width, chest.height, chX, chY, drawW, drawH);
 
           // Twinkling gold glint on chest clasp
           var glint = Math.sin(t * 3.8);
           if (glint > 0.35) {
-            drawPixelStar(chX + drawW * 0.5, chY + drawH * 0.48, 3, '#fff6c0', (glint - 0.35) * 1.4);
+            drawPixelStar(chX + drawW * 0.5, chY + drawH * 0.48, 3, '#fff6c0', (glint - 0.35) * 1.45);
           }
           var glint2 = Math.sin(t * 2.9 + 2.1);
           if (glint2 > 0.45) {
@@ -545,28 +536,23 @@
           }
         }
 
-        // Rising floating pixel runes & sparkling stars
+        // Rising floating pixel stars & sparkling motes
         motes.forEach(function (m, idx) {
           m.y -= m.vy * 0.016;
           if (m.y < 14) {
             m.y = H - 10;
             m.x = 18 + Math.random() * (W - 36);
           }
-          var mx = Math.round(m.x + Math.sin(t * 1.6 + m.ph) * 5);
+          var mx = Math.round(m.x + Math.sin(t * 1.6 + m.ph) * 4);
           var my = Math.round(m.y);
-          var alpha = Math.min(1, Math.min(m.y / 32, (H - m.y) / 28));
-          if (spark && idx % 3 === 0) {
-            ctx.save();
-            ctx.globalAlpha = alpha * 0.9;
-            ctx.drawImage(spark, mx, my, 6, 6);
-            ctx.restore();
-          } else if (idx % 4 === 0) {
-            drawPixelStar(mx, my, 2, m.col, alpha * 0.85);
+          var alpha = Math.min(1, Math.min(m.y / 30, (H - m.y) / 26));
+          if (idx % 2 === 0) {
+            drawPixelStar(mx, my, m.sz + 1, m.col, alpha * 0.85);
           } else {
             ctx.save();
-            ctx.globalAlpha = alpha * 0.78;
+            ctx.globalAlpha = alpha * 0.72;
             ctx.fillStyle = m.col;
-            ctx.fillRect(mx, my, m.sz, m.sz);
+            ctx.fillRect(mx, my, m.sz + 1, m.sz + 1);
             ctx.restore();
           }
         });
@@ -603,8 +589,8 @@
       var ctx = canvas.getContext('2d');
       var W = canvas.width || 480;
       var H = canvas.height || 270;
-      var cx = W / 2;
-      var cy = H * 0.56;
+      var cx = Math.round(W * 0.5);       // 240 on 480x270
+      var cy = Math.round(H * (104 / 180)); // 156 on 480x270 (matches pedestal center)
       ctx.imageSmoothingEnabled = false;
       $('gacha-anim-title').textContent = rar === 'UR' ? 'ULTRA RARE SUMMON!' : (rar === 'SSR' ? 'LEGENDARY SUMMON!' : 'OPENING TREASURE CHEST...');
       $('gacha-anim-title').style.color = rarColor(rar);
@@ -613,7 +599,6 @@
       IP.Audio.sfx('chest');
       var dur = { N: 1150, R: 1400, SR: 1650, SSR: 2000, UR: 2650 }[rar] || 1350;
       var openAt = dur * 0.44;
-      var fullOpenAt = dur * 0.68;
       var sfxPlayed = false;
       var start = performance.now();
       var particles = [];
@@ -638,9 +623,9 @@
           var a = Math.random() * Math.PI * 2;
           var sp = speed * (0.35 + Math.random() * 0.95);
           particles.push({
-            x: cx, y: cy - 6,
+            x: cx, y: cy - 8,
             vx: Math.cos(a) * sp,
-            vy: Math.sin(a) * sp - 45,
+            vy: Math.sin(a) * sp - 48,
             c: colors[i % colors.length],
             life: 1,
             sz: (i % 4 === 0) ? 7 : 5,
@@ -649,7 +634,7 @@
         }
         rings.push({ r: 16, maxR: rar === 'UR' ? 250 : (rar === 'SSR' ? 210 : 165), life: 1, col: rarAura, w: 6 });
         if (rar === 'SSR' || rar === 'UR') {
-          rings.push({ r: 6, maxR: 180, life: 1, col: '#ffffff', w: 4 });
+          rings.push({ r: 6, maxR: 185, life: 1, col: '#ffffff', w: 4 });
         }
       }
 
@@ -682,15 +667,17 @@
         ctx.clearRect(0, 0, W, H);
         ctx.translate(sx, sy);
 
-        // Background per rarity (dynamically scales any native art size)
-        var bg = (rar === 'UR' && el > dur * 0.24) ? IP.Art.canvases.gbg_cosmic : IP.Art.canvases.gbg_fantasy;
+        // Background edge-to-edge: gbg_fantasy, switching to gbg_cosmic for UR!
+        var bg = (rar === 'UR' && el > dur * 0.24)
+          ? (IP.Art.canvases.gbg_cosmic || IP.Art.canvases.gbg_fantasy)
+          : IP.Art.canvases.gbg_fantasy;
         if (bg) ctx.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, W, H);
         if (rar === 'SSR') {
-          ctx.fillStyle = 'rgba(255, 204, 60, ' + (0.14 + p * 0.16).toFixed(3) + ')';
+          ctx.fillStyle = 'rgba(255, 204, 60, ' + (0.12 + p * 0.14).toFixed(3) + ')';
           ctx.fillRect(0, 0, W, H);
         }
         if (rar === 'UR' && el <= dur * 0.24) {
-          ctx.fillStyle = 'rgba(5, 2, 14, 0.84)';
+          ctx.fillStyle = 'rgba(5, 2, 14, 0.72)';
           ctx.fillRect(0, 0, W, H);
         }
 
@@ -751,19 +738,22 @@
           ctx.restore();
         }
 
-        // Glow behind chest
-        var glow = IP.Art.canvases.glow;
-        if (glow) {
-          var gs = 155 + p * 155;
-          ctx.save();
-          ctx.globalAlpha = 0.62 + postP * 0.25;
-          ctx.drawImage(glow, Math.round(cx - gs / 2), Math.round(cy - gs / 2), Math.round(gs), Math.round(gs));
-          ctx.restore();
-        }
+        // Golden / rarity aura glow behind chest on pedestal
+        var auraRad = 86 + p * 74;
+        var ag = ctx.createRadialGradient(cx, cy, 8, cx, cy, auraRad);
+        ag.addColorStop(0, el >= openAt ? rarAura : 'rgba(255, 224, 118, 0.72)');
+        ag.addColorStop(0.55, el >= openAt ? 'rgba(255, 212, 82, 0.32)' : 'rgba(255, 184, 56, 0.24)');
+        ag.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.save();
+        ctx.globalAlpha = 0.58 + postP * 0.28;
+        ctx.fillStyle = ag;
+        ctx.fillRect(cx - auraRad, cy - auraRad, auraRad * 2, auraRad * 2);
+        ctx.restore();
 
-        // Chest sprite with anticipation squash & burst stretch
-        var chestKey = el >= fullOpenAt ? 'chest_2' : (el >= openAt ? 'chest_1' : 'chest_0');
-        var ch = IP.Art.canvases[chestKey];
+        // Gilded chest sprite (chest_0 -> chest_1 when opening) with squash-and-stretch
+        var ch = el >= openAt
+          ? (IP.Art.canvases.chest_1 || IP.Art.canvases.chest_0)
+          : IP.Art.canvases.chest_0;
         if (ch) {
           var scaleX = 1, scaleY = 1, yLift = 0;
           if (el < openAt) {
@@ -778,12 +768,14 @@
             scaleY = 1 + b * 0.18;
             yLift = -Math.max(0, b) * 18;
           }
-          var baseH = 122;
-          var baseW = Math.round(baseH * (ch.width / Math.max(1, ch.height)));
+          var maxW = 124, maxH = 112;
+          var fit = Math.min(maxW / Math.max(1, ch.width), maxH / Math.max(1, ch.height));
+          var baseW = Math.round(ch.width * fit);
+          var baseH = Math.round(ch.height * fit);
           var dw = Math.round(baseW * scaleX);
           var dh = Math.round(baseH * scaleY);
           var dx = Math.round(cx - dw / 2);
-          var dy = Math.round(cy + 58 - dh + yLift);
+          var dy = Math.round(cy + Math.round(baseH * 0.5) - dh + yLift);
           ctx.drawImage(ch, 0, 0, ch.width, ch.height, dx, dy, dw, dh);
         }
 
@@ -827,7 +819,7 @@
           ctx.fillRect(0, 0, W, H);
         }
 
-        // UR Banner text
+        // Bold ULTRA RARE + hero name banner for UR
         if (rar === 'UR' && el >= openAt) {
           var urItem = revealData.results.find(function (x) { return x.rar === 'UR'; });
           ctx.font = '20px "Press Start 2P", monospace';
