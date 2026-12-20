@@ -216,40 +216,177 @@
   /* ---------- AnimationManager (Phaser FX helpers) ---------- */
   IP.AnimMgr = {
     lowFx: function () { return !!(IP.state && IP.state.settings && IP.state.settings.lowfx); },
+    parseColor: function (colorHex, fallback) {
+      if (typeof colorHex === 'number') return colorHex;
+      if (typeof colorHex === 'string' && colorHex.length) {
+        var n = parseInt(colorHex.replace('#', ''), 16);
+        if (!isNaN(n)) return n;
+      }
+      return fallback !== undefined ? fallback : 0xffffff;
+    },
     shake: function (scene, dur, intensity) {
       if (!scene || !scene.cameras || !scene.cameras.main || this.lowFx()) return;
       scene.cameras.main.shake(dur || 140, intensity || 0.006);
     },
-    hitFlash: function (scene, sprite) {
+    hitFlash: function (scene, sprite, entity) {
       if (!sprite || !sprite.active) return;
+      if (entity) entity._flashing = true;
       sprite.setTintFill(0xffffff);
       scene.time.delayedCall(75, function () {
+        if (entity) entity._flashing = false;
         if (sprite && sprite.active) sprite.clearTint();
       });
     },
-    damageText: function (scene, x, y, text, color, big) {
+    critStarburst: function (scene, x, y) {
       if (!scene || !scene.add) return;
-      var t = scene.add.text(x + randInt(-14, 14), y - 10, String(text), {
+      var low = this.lowFx();
+      var gl = scene.add.image(x, y, 'glow').setTint(0xffd23c).setScale(1.2).setAlpha(0.75).setDepth(46);
+      scene.tweens.add({
+        targets: gl, scale: 2.8, alpha: 0, duration: 260, ease: 'Quad.easeOut',
+        onComplete: function () { if (gl && gl.active) gl.destroy(); }
+      });
+      var star = scene.add.image(x, y, 'fx_spark').setTint(0xfff4a8).setScale(1.6).setDepth(49);
+      scene.tweens.add({
+        targets: star, scale: 4.2, angle: 45, alpha: 0, duration: 300, ease: 'Back.easeOut',
+        onComplete: function () { if (star && star.active) star.destroy(); }
+      });
+      var rays = low ? 4 : 8;
+      for (var i = 0; i < rays; i++) {
+        var ang = (Math.PI * 2 * i) / rays + (Math.random() - 0.5) * 0.25;
+        var dist = 24 + Math.random() * 26;
+        var p = scene.add.image(x, y, i % 2 === 0 ? 'fx_spark' : 'px4')
+          .setTint(i % 2 === 0 ? 0xffd23c : 0xffffff).setScale(i % 2 === 0 ? 1.5 : 1.2).setDepth(48);
+        scene.tweens.add({
+          targets: p,
+          x: x + Math.cos(ang) * dist,
+          y: y + Math.sin(ang) * dist,
+          alpha: 0,
+          scale: 0.2,
+          duration: 280 + Math.random() * 140,
+          ease: 'Cubic.easeOut',
+          onComplete: function (tw, targets) { if (targets[0] && targets[0].active) targets[0].destroy(); }
+        });
+      }
+    },
+    damageText: function (scene, x, y, text, color, big, isCrit) {
+      if (!scene || !scene.add) return;
+      var str = String(text);
+      var crit = !!isCrit || str.indexOf('CRIT') === 0;
+      var ox = x + randInt(-14, 14);
+      var oy = y - 10;
+      if (crit) this.critStarburst(scene, ox, oy + 4);
+      var t = scene.add.text(ox, oy, str, {
         fontFamily: '"Press Start 2P", monospace',
-        fontSize: big ? '18px' : '12px',
-        color: color || '#ffffff',
-        stroke: '#140a1e',
-        strokeThickness: big ? 5 : 4
-      }).setOrigin(0.5).setDepth(50);
+        fontSize: crit ? '20px' : (big ? '16px' : '12px'),
+        color: crit ? '#ffd84a' : (color || '#ffffff'),
+        stroke: crit ? '#4a1200' : '#140a1e',
+        strokeThickness: crit ? 6 : (big ? 5 : 4)
+      }).setOrigin(0.5).setScale(crit ? 0.35 : 0.5).setDepth(crit ? 52 : 50);
+
+      // Punchy pop-in bounce
       scene.tweens.add({
         targets: t,
-        y: y - (big ? 58 : 42),
+        scale: crit ? 1.32 : (big ? 1.16 : 1.0),
+        y: oy - (crit ? 22 : 14),
+        duration: crit ? 190 : 150,
+        ease: 'Back.easeOut',
+        onComplete: function () {
+          if (!t || !t.active) return;
+          scene.tweens.add({
+            targets: t,
+            y: oy - (crit ? 68 : (big ? 56 : 42)),
+            alpha: 0,
+            scale: crit ? 1.05 : 0.9,
+            duration: crit ? 720 : (big ? 660 : 540),
+            ease: 'Cubic.easeIn',
+            onComplete: function () { if (t && t.active) t.destroy(); }
+          });
+        }
+      });
+    },
+    skillBanner: function (scene, x, y, title, colorHex) {
+      if (!scene || !scene.add) return;
+      var tint = this.parseColor(colorHex, 0xffc93c);
+      var colStr = typeof colorHex === 'string' ? colorHex : '#ffc93c';
+      var label = String(title || '').toUpperCase();
+      var bw = Math.max(170, label.length * 13 + 36);
+      var cont = scene.add.container(x, y).setDepth(55).setScale(0.5).setAlpha(0);
+      var bg = scene.add.rectangle(0, 0, bw, 28, 0x0e0618, 0.85);
+      var topLine = scene.add.rectangle(0, -14, bw, 2, tint, 0.95);
+      var botLine = scene.add.rectangle(0, 14, bw, 2, tint, 0.95);
+      var txt = scene.add.text(0, 0, label, {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: '12px',
+        color: colStr,
+        stroke: '#140a1e',
+        strokeThickness: 4
+      }).setOrigin(0.5);
+      cont.add([bg, topLine, botLine, txt]);
+
+      scene.tweens.add({
+        targets: cont,
+        scale: 1.0,
+        alpha: 1,
+        y: y - 12,
+        duration: 180,
+        ease: 'Back.easeOut',
+        onComplete: function () {
+          if (!cont || !cont.active) return;
+          scene.tweens.add({
+            targets: cont,
+            y: y - 34,
+            alpha: 0,
+            delay: 520,
+            duration: 300,
+            ease: 'Quad.easeIn',
+            onComplete: function () { if (cont && cont.active) cont.destroy(); }
+          });
+        }
+      });
+    },
+    dustPuff: function (scene, x, y, count, dirX, colorHex) {
+      if (!scene || !scene.add) return;
+      var n = this.lowFx() ? Math.max(2, Math.floor((count || 5) / 2)) : (count || 5);
+      var tint = this.parseColor(colorHex, 0xd8ccb8);
+      var dir = dirX || 0;
+      for (var i = 0; i < n; i++) {
+        var px = x + randInt(-10, 10);
+        var py = y + randInt(-4, 2);
+        var sc = 1.0 + Math.random() * 1.1;
+        var p = scene.add.image(px, py, 'px4').setTint(tint).setScale(sc).setAlpha(0.75).setDepth(16);
+        var vx = (dir !== 0 ? dir * (16 + Math.random() * 26) : (Math.random() - 0.5) * 44);
+        var vy = -(10 + Math.random() * 20);
+        scene.tweens.add({
+          targets: p,
+          x: px + vx,
+          y: py + vy,
+          scale: sc * 1.6,
+          alpha: 0,
+          duration: 280 + Math.random() * 180,
+          ease: 'Quad.easeOut',
+          onComplete: function (tw, targets) { if (targets[0] && targets[0].active) targets[0].destroy(); }
+        });
+      }
+    },
+    groundShockwave: function (scene, x, y, colorHex, maxScaleX) {
+      if (!scene || !scene.add) return;
+      var tint = this.parseColor(colorHex, 0xffc93c);
+      var ms = maxScaleX || 4.8;
+      var r = scene.add.image(x, y, 'fx_ring').setTint(tint).setScale(0.6, 0.2).setAlpha(0.95).setDepth(12);
+      scene.tweens.add({
+        targets: r,
+        scaleX: ms,
+        scaleY: ms * 0.28,
         alpha: 0,
-        scale: big ? 1.25 : 1.0,
-        duration: big ? 850 : 680,
+        duration: 420,
         ease: 'Cubic.easeOut',
-        onComplete: function () { t.destroy(); }
+        onComplete: function () { if (r && r.active) r.destroy(); }
       });
     },
     pixelBurst: function (scene, x, y, colorHex, count) {
       if (!scene || !scene.add) return;
       var n = this.lowFx() ? Math.max(3, Math.floor((count || 8) / 2)) : (count || 8);
-      var tint = typeof colorHex === 'string' ? parseInt(colorHex.replace('#', ''), 16) : (colorHex || 0xffffff);
+      var tint = this.parseColor(colorHex, 0xffffff);
       for (var i = 0; i < n; i++) {
         var p = scene.add.image(x, y, 'px4').setTint(tint).setDepth(45);
         var ang = Math.random() * Math.PI * 2;
@@ -262,13 +399,13 @@
           scale: 0.2,
           duration: 320 + Math.random() * 220,
           ease: 'Quad.easeOut',
-          onComplete: function (tw, targets) { targets[0].destroy(); }
+          onComplete: function (tw, targets) { if (targets[0] && targets[0].active) targets[0].destroy(); }
         });
       }
     },
     slash: function (scene, x, y, colorHex, scale) {
       if (!scene || !scene.add) return;
-      var tint = typeof colorHex === 'string' ? parseInt(colorHex.replace('#', ''), 16) : (colorHex || 0xffffff);
+      var tint = this.parseColor(colorHex, 0xffffff);
       var s = scene.add.image(x, y, 'fx_slash').setTint(tint).setScale(scale || 2.6).setDepth(44);
       s.setAngle(-25);
       scene.tweens.add({
@@ -278,12 +415,12 @@
         alpha: 0,
         duration: 210,
         ease: 'Quad.easeOut',
-        onComplete: function () { s.destroy(); }
+        onComplete: function () { if (s && s.active) s.destroy(); }
       });
     },
     ringWave: function (scene, x, y, colorHex, maxScale) {
       if (!scene || !scene.add) return;
-      var tint = typeof colorHex === 'string' ? parseInt(colorHex.replace('#', ''), 16) : (colorHex || 0xffffff);
+      var tint = this.parseColor(colorHex, 0xffffff);
       var r = scene.add.image(x, y, 'fx_ring').setTint(tint).setScale(0.6).setDepth(43);
       scene.tweens.add({
         targets: r,
@@ -291,36 +428,77 @@
         alpha: 0,
         duration: 420,
         ease: 'Cubic.easeOut',
-        onComplete: function () { r.destroy(); }
+        onComplete: function () { if (r && r.active) r.destroy(); }
       });
     },
     spawnGemDrop: function (scene, x, y, gemAmount, onArrive) {
       if (!scene || !scene.add) { if (onArrive) onArrive(); return; }
+      var self = this;
+      var low = this.lowFx();
       var count = Math.min(6, Math.max(1, Math.ceil(gemAmount / 45)));
       var per = Math.floor(gemAmount / count);
       var rem = gemAmount - per * count;
+      var destX = IP.CFG.W - 150;
+      var destY = 26;
+
       for (var i = 0; i < count; i++) {
         (function (idx, amt) {
           var gx = x + randInt(-18, 18), gy = y + randInt(-10, 10);
           var g = scene.add.image(gx, gy, 'gem').setScale(2.2).setDepth(48);
           var sp = scene.add.image(gx, gy, 'fx_spark').setTint(0x7affff).setScale(1.6).setDepth(47);
-          // Pop upward, then fly to top-right gem HUD area
+          var peakX = gx + randInt(-28, 28);
+          var peakY = gy - 38 - randInt(0, 20);
+
+          // Pop upward, then arc smoothly with sparkling pixel trails toward top-right gem counter
           scene.tweens.add({
             targets: [g, sp],
-            y: gy - 34 - randInt(0, 16),
-            x: gx + randInt(-22, 22),
-            duration: 280 + idx * 45,
+            y: peakY,
+            x: peakX,
+            duration: 260 + idx * 45,
             ease: 'Back.easeOut',
             onComplete: function () {
+              if (!g || !g.active) return;
+              var ctrlX = (peakX + destX) * 0.5 + randInt(-70, 50);
+              var ctrlY = Math.min(peakY, destY) - randInt(20, 75);
+              var prog = { t: 0 };
+              var trailTick = 0;
               scene.tweens.add({
-                targets: [g, sp],
-                x: IP.CFG.W - 150,
-                y: 26,
-                scale: 1.1,
-                duration: 460 + idx * 55,
+                targets: prog,
+                t: 1,
+                duration: 480 + idx * 55,
                 ease: 'Cubic.easeIn',
+                onUpdate: function () {
+                  if (!g || !g.active) return;
+                  var t = prog.t, inv = 1 - t;
+                  var cx = inv * inv * peakX + 2 * inv * t * ctrlX + t * t * destX;
+                  var cy = inv * inv * peakY + 2 * inv * t * ctrlY + t * t * destY;
+                  var sc = 2.2 - 1.1 * t;
+                  g.setPosition(cx, cy).setScale(sc);
+                  if (sp && sp.active) sp.setPosition(cx, cy).setScale(1.6 - 0.7 * t).setAngle(t * 180);
+                  if (!low) {
+                    trailTick++;
+                    if (trailTick % 3 === 0) {
+                      var tr = scene.add.image(cx + randInt(-3, 3), cy + randInt(-3, 3), trailTick % 6 === 0 ? 'fx_spark' : 'px4')
+                        .setTint(trailTick % 6 === 0 ? 0xffffff : 0x58f0ff)
+                        .setScale(trailTick % 6 === 0 ? 1.1 : 0.9)
+                        .setAlpha(0.85).setDepth(46);
+                      scene.tweens.add({
+                        targets: tr, alpha: 0, scale: 0.15, duration: 220, ease: 'Quad.easeOut',
+                        onComplete: function () { if (tr && tr.active) tr.destroy(); }
+                      });
+                    }
+                  }
+                },
                 onComplete: function () {
-                  g.destroy(); sp.destroy();
+                  if (g && g.active) g.destroy();
+                  if (sp && sp.active) sp.destroy();
+                  if (!low && idx === 0 && scene && scene.add) {
+                    var burstSp = scene.add.image(destX, destY, 'fx_spark').setTint(0x7affff).setScale(1.2).setDepth(52);
+                    scene.tweens.add({
+                      targets: burstSp, scale: 2.6, alpha: 0, duration: 220, ease: 'Quad.easeOut',
+                      onComplete: function () { if (burstSp && burstSp.active) burstSp.destroy(); }
+                    });
+                  }
                   IP.GM.addGems(amt);
                   if (idx === 0) IP.Audio.sfx('coin');
                   if (idx === count - 1 && onArrive) onArrive();

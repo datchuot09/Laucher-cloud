@@ -4,6 +4,10 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
   function rarColor(r) { return (IP.RAR[IP.RIDX[r]] || IP.RAR[0]).color; }
+  function elColor(el) { return (IP.ELEMENTS[el] && IP.ELEMENTS[el].color) || '#d8d2e8'; }
+  function elPillHtml(el) {
+    return '<span class="el-pill" style="--el-c:' + elColor(el) + '"><i class="el-dot"></i>' + esc(el) + '</span>';
+  }
   function starsStr(n) { return '\u2605'.repeat(n) + '\u2606'.repeat(Math.max(0, IP.CFG.starCap - n)); }
 
   var UI = IP.UI = {
@@ -207,11 +211,11 @@
         html += '<div class="rpg-card rar-' + c.rar + (isMain ? ' active-hero' : '') + '" data-cid="' + c.id + '">' +
           '<span class="card-badge" style="color:' + rarColor(c.rar) + '">' + c.rar + '</span>' +
           (isMain ? '<span class="card-tag">ACTIVE</span>' : '') +
-          '<img class="card-art" src="' + IP.Art.url('hero_' + c.id + '_0') + '" alt="">' +
+          '<div class="card-stage"><img class="card-art" src="' + IP.Art.url('hero_' + c.id + '_0') + '" alt=""></div>' +
           '<div class="card-name">' + esc(c.name) + '</div>' +
           '<div class="stars-row">' + starsStr(st.star) + '</div>' +
-          '<div class="card-meta">Lv.' + st.lvl + ' | ' + c.el + '</div>' +
-          '<div class="card-meta" style="color:#ffd23c">PWR ' + fmt(stats.power) + '</div>' +
+          '<div class="card-meta"><span>Lv.' + st.lvl + '</span>' + elPillHtml(c.el) + '</div>' +
+          '<div class="card-meta" style="color:#ffd452">PWR ' + fmt(stats.power) + '</div>' +
           '</div>';
       });
       html += '</div>';
@@ -276,8 +280,9 @@
       var slotsHtml = IP.SLOTS.map(function (sp) {
         var sl = sp[0], lb = sp[1], inst = eqMap[sl];
         var d = inst ? IP.ITEM[inst.d] : null;
-        return '<div class="slot-box' + (self.eqSlot === sl ? ' selected' : '') + '" data-slot="' + sl + '">' +
-          (d ? '<img src="' + IP.Art.url('item_' + d.id) + '">' : '<div style="width:28px;height:28px;border:2px dashed #3e456b"></div>') +
+        var rarStyle = (d && self.eqSlot !== sl) ? ' style="border-color:' + rarColor(d.rar) + '"' : '';
+        return '<div class="slot-box' + (self.eqSlot === sl ? ' selected' : '') + '" data-slot="' + sl + '"' + rarStyle + '>' +
+          (d ? '<img src="' + IP.Art.url('item_' + d.id) + '">' : '<div class="slot-empty-ico"></div>') +
           '<div class="slot-info"><div class="slot-label">' + lb + '</div>' +
           '<div class="slot-item" style="color:' + (d ? rarColor(d.rar) : 'var(--text-dim)') + '">' + (d ? esc(d.name) : 'Empty') + '</div></div></div>';
       }).join('');
@@ -291,7 +296,7 @@
         return '<div class="rpg-card rar-' + d.rar + (isSel ? ' active-hero' : '') + '" data-puid="' + inst.uid + '">' +
           '<span class="card-badge" style="color:' + rarColor(d.rar) + '">' + d.rar + '</span>' +
           (isCur ? '<span class="card-tag">ON</span>' : (inst.eq ? '<span class="card-tag" style="background:#523b12;color:#ffd23c;border-color:#ffc93c">OTHER</span>' : '')) +
-          '<img class="card-art item-art" src="' + IP.Art.url('item_' + d.id) + '">' +
+          '<div class="card-stage"><img class="card-art item-art" src="' + IP.Art.url('item_' + d.id) + '"></div>' +
           '<div class="card-name">' + esc(d.name) + '</div>' +
           '<div class="card-meta" style="color:#9ef5c0">' + esc(statTxt) + '</div></div>';
       }).join('') : '<p style="color:var(--text-dim);margin:4px 0">No items for ' + this.eqSlot + ' yet. Summon below!</p>';
@@ -377,9 +382,10 @@
           var own = IP.CharMgr.getOwned(c.id);
           return '<div class="rpg-card rar-' + c.rar + '" data-cid="' + c.id + '">' +
             '<span class="card-badge" style="color:' + rarColor(c.rar) + '">' + c.rar + '</span>' +
-            '<img class="card-art" src="' + IP.Art.url('hero_' + c.id + '_0') + '">' +
+            '<div class="card-stage"><img class="card-art" src="' + IP.Art.url('hero_' + c.id + '_0') + '"></div>' +
             '<div class="card-name">' + esc(c.name) + '</div>' +
-            '<div class="card-meta">Lv.' + own.lvl + ' | ' + starsStr(own.star) + '</div></div>';
+            '<div class="card-meta"><span>Lv.' + own.lvl + '</span>' + elPillHtml(c.el) + '</div>' +
+            '<div class="stars-row">' + starsStr(own.star) + '</div></div>';
         }).join('') + '</div>';
         body.querySelectorAll('[data-cid]').forEach(function (el) {
           el.onclick = function () { IP.Audio.sfx('click'); self.openCharDetail(el.dataset.cid); };
@@ -387,9 +393,9 @@
       } else if (sub === 'materials') {
         var m = IP.state.mats;
         body.innerHTML = '<div class="card-grid">' +
-          '<div class="rpg-card rar-R"><img class="card-art item-art" src="' + IP.Art.url('ico_gem') + '"><div class="card-name">Summon Gems</div><div class="card-meta" style="color:var(--jade-bright)">' + fmt(IP.state.gems) + '</div></div>' +
-          '<div class="rpg-card rar-SR"><img class="card-art item-art" src="' + IP.Art.url('item_orb_SR') + '"><div class="card-name">Upgrade Stones</div><div class="card-meta" style="color:#ffd23c">' + fmt(m.stone || 0) + '</div></div>' +
-          '<div class="rpg-card rar-SSR"><img class="card-art item-art" src="' + IP.Art.url('ico_star') + '"><div class="card-name">Star Shards</div><div class="card-meta" style="color:#c084ff">' + fmt(m.shard || 0) + '</div></div>' +
+          '<div class="rpg-card rar-R"><div class="card-stage"><img class="card-art item-art" src="' + IP.Art.url('ico_gem') + '"></div><div class="card-name">Summon Gems</div><div class="card-meta" style="color:var(--jade-bright)">' + fmt(IP.state.gems) + '</div></div>' +
+          '<div class="rpg-card rar-SR"><div class="card-stage"><img class="card-art item-art" src="' + IP.Art.url('item_orb_SR') + '"></div><div class="card-name">Upgrade Stones</div><div class="card-meta" style="color:#ffd452">' + fmt(m.stone || 0) + '</div></div>' +
+          '<div class="rpg-card rar-SSR"><div class="card-stage"><img class="card-art item-art" src="' + IP.Art.url('ico_star') + '"></div><div class="card-name">Star Shards</div><div class="card-meta" style="color:#c894ff">' + fmt(m.shard || 0) + '</div></div>' +
           '</div>';
       } else {
         var items = IP.InvMgr.filterItems({
@@ -407,7 +413,7 @@
           return '<div class="rpg-card rar-' + d.rar + '" data-uid="' + inst.uid + '">' +
             '<span class="card-badge" style="color:' + rarColor(d.rar) + '">' + d.rar + '</span>' +
             (inst.eq ? '<span class="card-tag">EQ</span>' : '') +
-            '<img class="card-art item-art" src="' + IP.Art.url('item_' + d.id) + '">' +
+            '<div class="card-stage"><img class="card-art item-art" src="' + IP.Art.url('item_' + d.id) + '"></div>' +
             '<div class="card-name">' + esc(d.name) + '</div>' +
             '<div class="card-meta">' + IP.ITEM_TYPES[d.type].name + '</div>' +
             '<div class="card-meta" style="color:#9ef5c0">' + esc(statTxt) + '</div></div>';
@@ -434,34 +440,137 @@
       var canvas = $('summon-preview-canvas');
       if (!canvas) return;
       var ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
+      var W = canvas.width || 320;
+      var H = canvas.height || 180;
       var motes = [];
-      for (var i = 0; i < 16; i++) motes.push({ x: Math.random() * 240, y: Math.random() * 135, vy: 8 + Math.random() * 14, ph: Math.random() * 6 });
+      for (var i = 0; i < 24; i++) {
+        motes.push({
+          x: 16 + Math.random() * (W - 32),
+          y: Math.random() * H,
+          vy: 10 + Math.random() * 18,
+          ph: Math.random() * Math.PI * 2,
+          col: i % 3 === 0 ? '#ffd452' : (i % 3 === 1 ? '#c894ff' : '#fff5c8'),
+          sz: i % 4 === 0 ? 3 : 2
+        });
+      }
+
+      function drawPixelStar(x, y, sz, col, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = col;
+        var rx = Math.round(x), ry = Math.round(y);
+        ctx.fillRect(rx - sz, ry, sz * 2 + 1, 1);
+        ctx.fillRect(rx, ry - sz, 1, sz * 2 + 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx, ry, 1, 1);
+        ctx.restore();
+      }
 
       function tick(ts) {
         var t = ts / 1000;
+        ctx.imageSmoothingEnabled = false;
         var bg = IP.Art.canvases.gbg_fantasy;
         var chest = IP.Art.canvases.chest_0;
         var glow = IP.Art.canvases.glow;
         var spark = IP.Art.canvases.fx_spark;
-        if (bg) ctx.drawImage(bg, 0, 0, 240, 135);
+
+        ctx.clearRect(0, 0, W, H);
+        if (bg) ctx.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, W, H);
+
+        // Warm flickering torchlight pools on left & right altar pillars
+        var flicker = 0.22 + Math.sin(t * 7.3) * 0.04 + Math.cos(t * 13.1) * 0.025;
+        var lg = ctx.createRadialGradient(34, H * 0.44, 4, 34, H * 0.44, 72);
+        lg.addColorStop(0, 'rgba(255, 168, 56, ' + flicker.toFixed(3) + ')');
+        lg.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, 120, H);
+
+        var rg = ctx.createRadialGradient(W - 34, H * 0.44, 4, W - 34, H * 0.44, 72);
+        rg.addColorStop(0, 'rgba(255, 168, 56, ' + (flicker * 0.95).toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(W - 120, 0, 120, H);
+
+        // Rotating arcane pixel magic circle & rune dots beneath chest
+        var cx = Math.round(W * 0.5);
+        var cy = Math.round(H * 0.77);
+        var rxOuter = Math.round(W * 0.23);
+        var ryOuter = Math.round(H * 0.095);
+        ctx.save();
+        ctx.globalAlpha = 0.52 + Math.sin(t * 2.4) * 0.14;
+        for (var r = 0; r < 24; r++) {
+          var ang = (r / 24) * Math.PI * 2 + t * 0.55;
+          var px = Math.round(cx + Math.cos(ang) * rxOuter);
+          var py = Math.round(cy + Math.sin(ang) * ryOuter);
+          ctx.fillStyle = r % 2 === 0 ? '#ffd452' : '#b872ff';
+          ctx.fillRect(px, py, 2, 2);
+        }
+        for (var k = 0; k < 12; k++) {
+          var ang2 = (k / 12) * Math.PI * 2 - t * 0.85;
+          var px2 = Math.round(cx + Math.cos(ang2) * (rxOuter * 0.62));
+          var py2 = Math.round(cy + Math.sin(ang2) * (ryOuter * 0.62));
+          ctx.fillStyle = '#fff0a8';
+          ctx.fillRect(px2, py2, 2, 2);
+        }
+        ctx.restore();
+
+        // Pulsing golden-violet aura behind chest
         if (glow) {
-          var s = 82 + Math.sin(t * 2.5) * 8;
-          ctx.save(); ctx.globalAlpha = 0.45;
-          ctx.drawImage(glow, 120 - s / 2, 78 - s / 2, s, s);
+          var gs = Math.round(W * 0.36 + Math.sin(t * 2.6) * 10);
+          ctx.save();
+          ctx.globalAlpha = 0.46 + Math.sin(t * 2.6) * 0.08;
+          ctx.drawImage(glow, Math.round(cx - gs / 2), Math.round(H * 0.6 - gs / 2), gs, gs);
           ctx.restore();
         }
+
+        // Dynamically scale chest from its native dimensions for crisp pixel rendering
         if (chest) {
-          var bob = Math.round(Math.sin(t * 2.2) * 2);
-          ctx.drawImage(chest, 120 - 33, 56 + bob, 66, 60);
+          var targetH = Math.round(H * 0.44);
+          var aspect = chest.width / Math.max(1, chest.height);
+          var drawH = targetH;
+          var drawW = Math.round(drawH * aspect);
+          var bob = Math.round(Math.sin(t * 2.3) * 2);
+          var chX = Math.round(cx - drawW / 2);
+          var chY = Math.round(H * 0.44 + bob);
+          ctx.drawImage(chest, 0, 0, chest.width, chest.height, chX, chY, drawW, drawH);
+
+          // Twinkling gold glint on chest clasp
+          var glint = Math.sin(t * 3.8);
+          if (glint > 0.35) {
+            drawPixelStar(chX + drawW * 0.5, chY + drawH * 0.48, 3, '#fff6c0', (glint - 0.35) * 1.4);
+          }
+          var glint2 = Math.sin(t * 2.9 + 2.1);
+          if (glint2 > 0.45) {
+            drawPixelStar(chX + drawW * 0.28, chY + drawH * 0.3, 2, '#ffd452', (glint2 - 0.45) * 1.6);
+          }
         }
-        if (spark) {
-          motes.forEach(function (m) {
-            m.y -= m.vy * 0.016;
-            if (m.y < 10) { m.y = 128; m.x = 20 + Math.random() * 200; }
-            ctx.drawImage(spark, Math.round(m.x + Math.sin(t + m.ph) * 4), Math.round(m.y), 5, 5);
-          });
-        }
+
+        // Rising floating pixel runes & sparkling stars
+        motes.forEach(function (m, idx) {
+          m.y -= m.vy * 0.016;
+          if (m.y < 14) {
+            m.y = H - 10;
+            m.x = 18 + Math.random() * (W - 36);
+          }
+          var mx = Math.round(m.x + Math.sin(t * 1.6 + m.ph) * 5);
+          var my = Math.round(m.y);
+          var alpha = Math.min(1, Math.min(m.y / 32, (H - m.y) / 28));
+          if (spark && idx % 3 === 0) {
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.9;
+            ctx.drawImage(spark, mx, my, 6, 6);
+            ctx.restore();
+          } else if (idx % 4 === 0) {
+            drawPixelStar(mx, my, 2, m.col, alpha * 0.85);
+          } else {
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.78;
+            ctx.fillStyle = m.col;
+            ctx.fillRect(mx, my, m.sz, m.sz);
+            ctx.restore();
+          }
+        });
+
         UI.previewRaf = requestAnimationFrame(tick);
       }
       UI.previewRaf = requestAnimationFrame(tick);
@@ -492,104 +601,230 @@
       var modal = $('modal-gacha-anim');
       var canvas = $('gacha-anim-canvas');
       var ctx = canvas.getContext('2d');
+      var W = canvas.width || 480;
+      var H = canvas.height || 270;
+      var cx = W / 2;
+      var cy = H * 0.56;
       ctx.imageSmoothingEnabled = false;
-      $('gacha-anim-title').textContent = rar === 'UR' ? 'ULTRA RARE SUMMON!' : 'OPENING TREASURE CHEST...';
+      $('gacha-anim-title').textContent = rar === 'UR' ? 'ULTRA RARE SUMMON!' : (rar === 'SSR' ? 'LEGENDARY SUMMON!' : 'OPENING TREASURE CHEST...');
       $('gacha-anim-title').style.color = rarColor(rar);
       modal.classList.add('show');
 
       IP.Audio.sfx('chest');
-      var dur = { N: 1100, R: 1350, SR: 1550, SSR: 1850, UR: 2450 }[rar] || 1300;
-      var openAt = dur * 0.45;
-      var fullOpenAt = dur * 0.7;
+      var dur = { N: 1150, R: 1400, SR: 1650, SSR: 2000, UR: 2650 }[rar] || 1350;
+      var openAt = dur * 0.44;
+      var fullOpenAt = dur * 0.68;
       var sfxPlayed = false;
       var start = performance.now();
       var particles = [];
-      var rainbow = ['#ff3b4e', '#ff9a2b', '#ffd23c', '#5cff8a', '#38e0ff', '#b46cff'];
+      var rings = [];
+      var rainbow = ['#ff3b5c', '#ff9a2b', '#ffd452', '#5cff8a', '#49ecff', '#ba72ff'];
+      var rarAura = { N: '#cdd4e0', R: '#4ca3ff', SR: '#ba72ff', SSR: '#ffd452', UR: '#ff3b5c' }[rar] || '#ffffff';
+
+      // Cosmic starfield for UR swirl
+      var swirlStars = [];
+      for (var s = 0; s < 42; s++) {
+        swirlStars.push({
+          a: Math.random() * Math.PI * 2,
+          r: 28 + Math.random() * 220,
+          sp: 0.7 + Math.random() * 1.4,
+          c: rainbow[s % rainbow.length],
+          sz: s % 3 === 0 ? 3 : 2
+        });
+      }
 
       function spawnBurst(n, speed, colors) {
         for (var i = 0; i < n; i++) {
           var a = Math.random() * Math.PI * 2;
-          var sp = speed * (0.4 + Math.random() * 0.8);
+          var sp = speed * (0.35 + Math.random() * 0.95);
           particles.push({
-            x: 240, y: 145, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-            c: colors[i % colors.length], life: 1
+            x: cx, y: cy - 6,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 45,
+            c: colors[i % colors.length],
+            life: 1,
+            sz: (i % 4 === 0) ? 7 : 5,
+            star: i % 3 === 0
           });
         }
+        rings.push({ r: 16, maxR: rar === 'UR' ? 250 : (rar === 'SSR' ? 210 : 165), life: 1, col: rarAura, w: 6 });
+        if (rar === 'SSR' || rar === 'UR') {
+          rings.push({ r: 6, maxR: 180, life: 1, col: '#ffffff', w: 4 });
+        }
+      }
+
+      function drawCrossStar(x, y, sz, col, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = col;
+        var rx = Math.round(x), ry = Math.round(y);
+        ctx.fillRect(rx - sz, ry - 1, sz * 2 + 1, 2);
+        ctx.fillRect(rx - 1, ry - sz, 2, sz * 2 + 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx - 1, ry - 1, 2, 2);
+        ctx.restore();
       }
 
       function frame(now) {
         var el = now - start;
         var p = Math.min(1, el / dur);
-        var shakeAmp = el < openAt ? ({ N: 3, R: 5, SR: 7, SSR: 11, UR: 14 }[rar] * (el / openAt)) : 0;
-        var sx = (Math.random() - 0.5) * shakeAmp;
-        var sy = (Math.random() - 0.5) * shakeAmp;
+        var preP = Math.min(1, el / openAt);
+        var postP = el >= openAt ? Math.min(1, (el - openAt) / Math.max(1, dur - openAt)) : 0;
+
+        var shakeAmp = el < openAt
+          ? ({ N: 3, R: 5, SR: 8, SSR: 12, UR: 16 }[rar] * preP * preP)
+          : (el < openAt + 220 ? 10 * (1 - (el - openAt) / 220) : 0);
+        var sx = Math.round((Math.random() - 0.5) * shakeAmp);
+        var sy = Math.round((Math.random() - 0.5) * shakeAmp);
 
         ctx.save();
-        ctx.clearRect(0, 0, 480, 270);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, W, H);
         ctx.translate(sx, sy);
 
-        // Background per rarity
-        var bg = (rar === 'UR' && el > dur * 0.25) ? IP.Art.canvases.gbg_cosmic : IP.Art.canvases.gbg_fantasy;
-        if (bg) ctx.drawImage(bg, 0, 0, 480, 270);
-        if (rar === 'SSR') { ctx.fillStyle = 'rgba(255,201,60,0.22)'; ctx.fillRect(0, 0, 480, 270); }
-        if (rar === 'UR' && el <= dur * 0.25) { ctx.fillStyle = 'rgba(5,2,12,0.82)'; ctx.fillRect(0, 0, 480, 270); }
+        // Background per rarity (dynamically scales any native art size)
+        var bg = (rar === 'UR' && el > dur * 0.24) ? IP.Art.canvases.gbg_cosmic : IP.Art.canvases.gbg_fantasy;
+        if (bg) ctx.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, W, H);
+        if (rar === 'SSR') {
+          ctx.fillStyle = 'rgba(255, 204, 60, ' + (0.14 + p * 0.16).toFixed(3) + ')';
+          ctx.fillRect(0, 0, W, H);
+        }
+        if (rar === 'UR' && el <= dur * 0.24) {
+          ctx.fillStyle = 'rgba(5, 2, 14, 0.84)';
+          ctx.fillRect(0, 0, W, H);
+        }
 
-        // Rotating rays for SR / SSR / UR
-        if ((rar === 'SR' || rar === 'SSR' || rar === 'UR') && el > dur * 0.2) {
-          ctx.save(); ctx.translate(240, 145); ctx.rotate(el / 600);
-          var rays = rar === 'UR' ? 12 : 8;
+        // Cosmic starfield swirl for UR
+        if (rar === 'UR' && el > dur * 0.22) {
+          var swirlAlpha = Math.min(1, (el - dur * 0.22) / 360);
+          swirlStars.forEach(function (st) {
+            var a = st.a + (el / 520) * st.sp;
+            var rr = st.r * (0.75 + 0.35 * Math.sin(el / 400 + st.a));
+            var px = cx + Math.cos(a) * rr;
+            var py = cy + Math.sin(a) * rr * 0.62;
+            drawCrossStar(px, py, st.sz, st.c, swirlAlpha * 0.85);
+          });
+        }
+
+        // Dual-layer rotating sunburst rays for R / SR / SSR / UR
+        if ((rar !== 'N' && el > dur * 0.18) || el >= openAt) {
+          var rayAlpha = el >= openAt ? 0.34 : (0.12 + preP * 0.16);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(el / (rar === 'UR' ? 420 : 620));
+          var rays = rar === 'UR' ? 14 : (rar === 'SSR' ? 10 : 8);
           for (var r = 0; r < rays; r++) {
             ctx.rotate((Math.PI * 2) / rays);
-            ctx.fillStyle = rar === 'UR' ? rainbow[r % rainbow.length] : (rar === 'SSR' ? '#ffc93c' : '#b46cff');
-            ctx.globalAlpha = 0.25;
-            ctx.fillRect(-6, 0, 12, 260);
+            ctx.fillStyle = rar === 'UR' ? rainbow[r % rainbow.length] : rarAura;
+            ctx.globalAlpha = rayAlpha;
+            ctx.fillRect(-7, 0, 14, 290);
           }
+          ctx.restore();
+
+          if (rar === 'SSR' || rar === 'UR') {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-el / 780);
+            for (var r2 = 0; r2 < 8; r2++) {
+              ctx.rotate((Math.PI * 2) / 8);
+              ctx.fillStyle = '#fff5b8';
+              ctx.globalAlpha = rayAlpha * 0.55;
+              ctx.fillRect(-3, 0, 6, 260);
+            }
+            ctx.restore();
+          }
+        }
+
+        // Expanding shockwave / aura rings
+        for (var ri = rings.length - 1; ri >= 0; ri--) {
+          var rg = rings[ri];
+          rg.r += (rg.maxR - rg.r) * 0.14;
+          rg.life -= 0.032;
+          if (rg.life <= 0) { rings.splice(ri, 1); continue; }
+          ctx.save();
+          ctx.globalAlpha = rg.life * 0.85;
+          ctx.strokeStyle = rg.col;
+          ctx.lineWidth = Math.max(2, rg.w * rg.life);
+          ctx.beginPath();
+          ctx.arc(cx, cy, rg.r, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.restore();
         }
 
         // Glow behind chest
         var glow = IP.Art.canvases.glow;
         if (glow) {
-          var gs = 150 + p * 120;
-          ctx.save(); ctx.globalAlpha = 0.65;
-          ctx.drawImage(glow, 240 - gs / 2, 145 - gs / 2, gs, gs);
+          var gs = 155 + p * 155;
+          ctx.save();
+          ctx.globalAlpha = 0.62 + postP * 0.25;
+          ctx.drawImage(glow, Math.round(cx - gs / 2), Math.round(cy - gs / 2), Math.round(gs), Math.round(gs));
           ctx.restore();
         }
 
-        // Chest sprite state
+        // Chest sprite with anticipation squash & burst stretch
         var chestKey = el >= fullOpenAt ? 'chest_2' : (el >= openAt ? 'chest_1' : 'chest_0');
         var ch = IP.Art.canvases[chestKey];
-        if (ch) ctx.drawImage(ch, 240 - 66, 92, 132, 120);
+        if (ch) {
+          var scaleX = 1, scaleY = 1, yLift = 0;
+          if (el < openAt) {
+            // Squash anticipation right before bursting open
+            var sq = Math.pow(preP, 2.2) * 0.16;
+            scaleX = 1 + sq;
+            scaleY = 1 - sq;
+          } else {
+            // Springy stretch on burst, settling back to 1
+            var b = Math.exp(-postP * 6.5) * Math.cos(postP * Math.PI * 3);
+            scaleX = 1 - b * 0.14;
+            scaleY = 1 + b * 0.18;
+            yLift = -Math.max(0, b) * 18;
+          }
+          var baseH = 122;
+          var baseW = Math.round(baseH * (ch.width / Math.max(1, ch.height)));
+          var dw = Math.round(baseW * scaleX);
+          var dh = Math.round(baseH * scaleY);
+          var dx = Math.round(cx - dw / 2);
+          var dy = Math.round(cy + 58 - dh + yLift);
+          ctx.drawImage(ch, 0, 0, ch.width, ch.height, dx, dy, dw, dh);
+        }
 
         // Trigger burst & rarity SFX on open
         if (!sfxPlayed && el >= openAt) {
           sfxPlayed = true;
           IP.Audio.gachaSfx(rar);
-          if (rar === 'N') spawnBurst(16, 120, ['#e6ecf5', '#ffffff']);
-          else if (rar === 'R') spawnBurst(26, 160, ['#4c9dff', '#a8d4ff']);
-          else if (rar === 'SR') spawnBurst(36, 200, ['#b46cff', '#ff7ae0', '#ffffff']);
-          else if (rar === 'SSR') spawnBurst(54, 250, ['#ffc93c', '#fff0a0', '#ffffff']);
-          else spawnBurst(80, 300, rainbow);
+          if (rar === 'N') spawnBurst(20, 140, ['#e6ecf5', '#ffffff']);
+          else if (rar === 'R') spawnBurst(32, 185, ['#4ca3ff', '#a8d8ff', '#ffffff']);
+          else if (rar === 'SR') spawnBurst(44, 225, ['#ba72ff', '#ff7ae0', '#ffffff']);
+          else if (rar === 'SSR') spawnBurst(68, 275, ['#ffd452', '#fff0a0', '#ffaa28', '#ffffff']);
+          else spawnBurst(105, 330, rainbow);
         }
 
-        // Particles
+        // Sparkling star trails & pixel confetti
         for (var i = particles.length - 1; i >= 0; i--) {
           var pt = particles[i];
-          pt.x += pt.vx * 0.016; pt.y += pt.vy * 0.016; pt.life -= 0.02;
+          pt.x += pt.vx * 0.016;
+          pt.y += pt.vy * 0.016;
+          pt.vx *= 0.985;
+          pt.vy = pt.vy * 0.985 + 3.2;
+          pt.life -= 0.018;
           if (pt.life <= 0) { particles.splice(i, 1); continue; }
-          ctx.fillStyle = pt.c; ctx.globalAlpha = pt.life;
-          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 6, 6);
+          if (pt.star) {
+            drawCrossStar(pt.x, pt.y, pt.sz, pt.c, pt.life);
+          } else {
+            ctx.fillStyle = pt.c;
+            ctx.globalAlpha = pt.life;
+            ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.sz, pt.sz);
+          }
         }
         ctx.globalAlpha = 1;
 
         // Flash on open
-        if (el >= openAt && el < openAt + 320) {
-          var fa = 1 - (el - openAt) / 320;
-          ctx.fillStyle = rar === 'R' ? 'rgba(76,157,255,' + (fa * 0.5) + ')' :
-            rar === 'SR' ? 'rgba(180,108,255,' + (fa * 0.6) + ')' :
+        if (el >= openAt && el < openAt + 340) {
+          var fa = 1 - (el - openAt) / 340;
+          ctx.fillStyle = rar === 'R' ? 'rgba(76,163,255,' + (fa * 0.52) + ')' :
+            rar === 'SR' ? 'rgba(186,114,255,' + (fa * 0.62) + ')' :
             rar === 'SSR' ? 'rgba(255,235,140,' + (fa * 0.85) + ')' :
-            'rgba(255,255,255,' + (fa * 0.9) + ')';
-          ctx.fillRect(0, 0, 480, 270);
+            'rgba(255,255,255,' + (fa * 0.92) + ')';
+          ctx.fillRect(0, 0, W, H);
         }
 
         // UR Banner text
@@ -598,13 +833,13 @@
           ctx.font = '20px "Press Start 2P", monospace';
           ctx.textAlign = 'center';
           ctx.strokeStyle = '#5a0018'; ctx.lineWidth = 6;
-          ctx.strokeText('ULTRA RARE', 240, 48);
-          ctx.fillStyle = '#ffd23c'; ctx.fillText('ULTRA RARE', 240, 48);
+          ctx.strokeText('ULTRA RARE', cx, 46);
+          ctx.fillStyle = '#ffd452'; ctx.fillText('ULTRA RARE', cx, 46);
           if (urItem) {
             ctx.font = '12px "Press Start 2P", monospace';
             ctx.strokeStyle = '#140a1e'; ctx.lineWidth = 4;
-            ctx.strokeText(urItem.name.toUpperCase(), 240, 74);
-            ctx.fillStyle = '#ffffff'; ctx.fillText(urItem.name.toUpperCase(), 240, 74);
+            ctx.strokeText(urItem.name.toUpperCase(), cx, 72);
+            ctx.fillStyle = '#ffffff'; ctx.fillText(urItem.name.toUpperCase(), cx, 72);
           }
         }
 
@@ -630,16 +865,16 @@
       var html = '<div class="reveal-grid">';
       revealData.results.forEach(function (r, idx) {
         var artUrl = r.kind === 'char' ? IP.Art.url('hero_' + r.id + '_0') : IP.Art.url('item_' + r.id);
-        var sub = r.kind === 'char'
-          ? (IP.CHAR[r.id].el + ' ' + IP.CHAR[r.id].role)
-          : IP.ITEM_TYPES[IP.ITEM[r.id].type].name;
+        var subHtml = r.kind === 'char'
+          ? (elPillHtml(IP.CHAR[r.id].el) + '<span>' + esc(IP.CHAR[r.id].role) + '</span>')
+          : esc(IP.ITEM_TYPES[IP.ITEM[r.id].type].name);
         var tag = r.isNew ? '<span class="card-tag">NEW</span>' : ('<span class="card-tag" style="background:#3e1f6e;color:#e4c8ff;border-color:#b46cff">+' + r.shards + ' SHD</span>');
         html += '<div class="rpg-card reveal-card rar-' + r.rar + '" style="animation-delay:' + (idx * 65) + 'ms">' +
           '<span class="card-badge" style="color:' + rarColor(r.rar) + '">' + r.rar + '</span>' +
           tag +
-          '<img class="card-art ' + (r.kind === 'item' ? 'item-art' : '') + '" src="' + artUrl + '" alt="">' +
+          '<div class="card-stage"><img class="card-art ' + (r.kind === 'item' ? 'item-art' : '') + '" src="' + artUrl + '" alt=""></div>' +
           '<div class="card-name">' + esc(r.name) + '</div>' +
-          '<div class="card-meta">' + esc(sub) + '</div>' +
+          '<div class="card-meta">' + subHtml + '</div>' +
           '</div>';
       });
       html += '</div>';
@@ -694,9 +929,9 @@
           return '<div class="rpg-card rar-' + c.rar + (own ? '' : ' locked') + '" data-cid="' + c.id + '">' +
             '<span class="card-badge" style="color:' + rarColor(c.rar) + '">' + c.rar + '</span>' +
             (own ? '<span class="card-tag">OWNED</span>' : '<span class="card-tag" style="background:#2a2230;color:#aaa;border-color:#666">LOCK</span>') +
-            '<img class="card-art" src="' + IP.Art.url('hero_' + c.id + '_0') + '">' +
+            '<div class="card-stage"><img class="card-art" src="' + IP.Art.url('hero_' + c.id + '_0') + '"></div>' +
             '<div class="card-name">' + (own ? esc(c.name) : '???') + '</div>' +
-            '<div class="card-meta">' + c.el + ' | ' + c.role + '</div></div>';
+            '<div class="card-meta">' + elPillHtml(c.el) + '<span>' + esc(c.role) + '</span></div></div>';
         }).join('') + '</div>';
         $('coll-body').querySelectorAll('[data-cid]').forEach(function (el) {
           el.onclick = function () { IP.Audio.sfx('click'); self.openCharDetail(el.dataset.cid); };
@@ -708,8 +943,8 @@
           var kills = IP.state.codex[k] || 0;
           var seen = kills > 0;
           return '<div class="rpg-card rar-' + (m.boss ? 'UR' : m.elite ? 'SSR' : 'R') + (seen ? '' : ' locked') + '">' +
-            '<span class="card-badge" style="color:' + (m.boss ? '#ff3b4e' : '#7affff') + '">' + (m.boss ? 'BOSS' : m.el) + '</span>' +
-            '<img class="card-art" src="' + IP.Art.url('mon_' + k + '_0') + '">' +
+            '<span class="card-badge" style="color:' + (m.boss ? '#ff3b5c' : '#7affff') + '">' + (m.boss ? 'BOSS' : m.el) + '</span>' +
+            '<div class="card-stage"><img class="card-art" src="' + IP.Art.url('mon_' + k + '_0') + '"></div>' +
             '<div class="card-name">' + (seen ? esc(m.name) : '???') + '</div>' +
             '<div class="card-meta">Slain: ' + fmt(kills) + '</div></div>';
         }).join('') + '</div>';

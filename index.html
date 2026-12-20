@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>INFINITE PIXEL — RPG Gacha</title>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
   <div id="app">
@@ -23,6 +23,12 @@
         </div>
       </div>
 
+      <div class="guild-emblem" aria-hidden="true">
+        <span class="emblem-gem"></span>
+        <span class="emblem-title">INFINITE PIXEL</span>
+        <span class="emblem-gem"></span>
+      </div>
+
       <div class="res-bar">
         <span id="fps-pill" class="fps-pill">60 FPS</span>
         <div class="res-pill gems" title="Summon Gems">
@@ -30,11 +36,11 @@
           <span id="top-gems">0</span>
         </div>
         <div class="res-pill stones" title="Upgrade Stones">
-          <span>STN</span>
+          <span class="res-tag">STN</span>
           <span id="top-stones">0</span>
         </div>
         <div class="res-pill shards" title="Star Shards">
-          <span>SHD</span>
+          <span class="res-tag">SHD</span>
           <span id="top-shards">0</span>
         </div>
         <button id="btn-settings" class="px-btn sm" title="Settings & Save">
@@ -44,8 +50,9 @@
     </header>
 
     <!-- 1. COMPACT BATTLE SCREEN AT TOP -->
-    <section id="battle-section" class="px-panel">
+    <section id="battle-section" class="px-panel battle-frame">
       <div id="game-container"></div>
+      <div class="battle-vignette" aria-hidden="true"></div>
 
       <div id="battle-hud">
         <div class="wave-badge">
@@ -102,7 +109,7 @@
       <!-- Summon Panel -->
       <div class="px-panel section-card" id="sec-summon">
         <div class="panel-header">
-          <div class="panel-heading">SUMMON</div>
+          <div class="panel-heading">SUMMON ALTAR</div>
           <div style="display:flex;gap:6px">
             <button id="btn-gacha-rates" class="px-btn primary sm">RATES</button>
             <button id="btn-gacha-hist" class="px-btn sm">HISTORY</button>
@@ -110,11 +117,11 @@
         </div>
         <div class="summon-panel-body">
           <div class="summon-stage-wrap">
-            <canvas id="summon-preview-canvas" width="240" height="135"></canvas>
+            <canvas id="summon-preview-canvas" width="320" height="180"></canvas>
             <div class="pity-overlay">
               <div class="pity-title">SSR / UR PITY: <span id="pity-count">0 / 90</span></div>
               <div class="pity-bar"><div id="pity-fill" class="pity-fill" style="width:0%"></div></div>
-              <div id="pity-note" style="font-size:15px;color:var(--text-dim)">x10 guarantees SR+ | Hard Pity at 90</div>
+              <div id="pity-note" class="pity-note">x10 guarantees SR+ | Hard Pity at 90</div>
             </div>
           </div>
           <div class="summon-actions">
@@ -169,7 +176,7 @@
         <div id="reveal-title" class="px-title" style="font-size:14px">SUMMON RESULT</div>
       </div>
       <div id="reveal-body" class="modal-content"></div>
-      <div style="text-align:center;padding-top:10px;border-top:2px solid var(--gold-dark)">
+      <div class="reveal-footer">
         <button id="btn-claim-reveal" class="px-btn gold">CLAIM ALL</button>
       </div>
     </div>
@@ -201,15 +208,15 @@
 
   <!-- ENGINE & MODULES -->
   <script src="lib/phaser.min.js"></script>
-  <script src="js/data.js?v=2"></script>
-  <script src="js/art.js?v=2"></script>
-  <script src="js/save.js?v=2"></script>
-  <script src="js/audio.js?v=2"></script>
-  <script src="js/managers.js?v=2"></script>
-  <script src="js/gacha.js?v=2"></script>
-  <script src="js/combat.js?v=2"></script>
-  <script src="js/scenes.js?v=2"></script>
-  <script src="js/ui.js?v=2"></script>
-  <script src="js/main.js?v=2"></script>
+  <script src="js/data.js?v=3"></script>
+  <script src="js/art.js?v=3"></script>
+  <script src="js/save.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/managers.js?v=3"></script>
+  <script src="js/gacha.js?v=3"></script>
+  <script src="js/combat.js?v=3"></script>
+  <script src="js/scenes.js?v=3"></script>
+  <script src="js/ui.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 </html>
